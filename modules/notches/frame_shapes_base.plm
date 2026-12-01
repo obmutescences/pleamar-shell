@@ -18,6 +18,10 @@ part NotchFrameShapesBase {
     ellipse { at: nf.cx + nf.la_ew / 2 - 20 + nf.la_shift, nf.clock_h; radius: 18; scale: 1, max(0.15, nf.la_bell); blend: 16 * nf.la_bell; show: (launch_open or nf.launch_p > 0.01) and nf.la_bell > 0.02 }
     //  Notification centre drawer
     box { from: nf.cx - mix(nf.clock_w, 480, nf.ntc_p) / 2 + if(nt_center or nf.ntc_p > 0.01, 0, 30000), 0; size: mix(nf.clock_w, 480, nf.ntc_p), max(0.3, nf.notify_h * nf.ntc_p); corner: mix(20, 26, nf.ntc_p); blend: mix(34, 36, nf.ntc_p) * nf.ntc_p; show: nt_center or nf.ntc_p > 0.01 }
+    //  Todo drawer
+    box { from: nf.cx - nf.td_ew / 2 + nf.td_shift + nf.td_wob * 0.5, 0; size: nf.td_ew, max(0.3, nf.td_eh); corner: mix(20, 26, nf.td_p); blend: mix(34, 36, nf.td_p) * nf.td_p; show: todo_open or nf.td_p > 0.01 }
+    ellipse { at: nf.cx - nf.td_ew / 2 + 20 + nf.td_shift, nf.clock_h; radius: 18; scale: 1, max(0.15, nf.td_bell); blend: 16 * nf.td_bell; show: (todo_open or nf.td_p > 0.01) and nf.td_bell > 0.02 }
+    ellipse { at: nf.cx + nf.td_ew / 2 - 20 + nf.td_shift, nf.clock_h; radius: 18; scale: 1, max(0.15, nf.td_bell); blend: 16 * nf.td_bell; show: (todo_open or nf.td_p > 0.01) and nf.td_bell > 0.02 }
     //  Docked notification toast (top center)
     box { from: nf.cx - nf.nt_cw / 2 + nf.nt_c_shift + nf.nt_wob * 0.4, 0; size: nf.nt_cw, max(0.3, nf.nt_ch); corner: mix(20, 22, nf.nt_p); blend: mix(28, 34, nf.nt_p) * nf.nt_p; show: nf.nt_c_on }
     ellipse { at: nf.cx - nf.nt_cw / 2 + 18 + nf.nt_c_shift, nf.clock_h; radius: 15; scale: 1, max(0.15, nf.nt_bell); blend: 14 * nf.nt_bell; show: nf.nt_c_on and nf.nt_bell > 0.02 }

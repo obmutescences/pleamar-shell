@@ -1,0 +1,294 @@
+part TodoPanel {
+    //  Flat English Todo drawer inside NotchFrame (lazy-loaded via `include … while`).
+    //  Unified flat aesthetic across both Glass ON and Glass OFF: zero nested boxes,
+    //  clean hairline dividers, P1 (primary) & P2 (secondary) accents, live composer,
+    //  virtualized scrollable list, and per-item created & completed timestamps.
+
+    let td.w = 660
+    let td.h = 680
+    let td.new_col = if(todo_new_level == 1, primary, secondary)
+    let td.flt_col = if(todo_filter == 2, primary, if(todo_filter == 3, secondary, primary))
+
+    prop td_focus = 0 ~quick
+    prop td_lvl_x = 0 ~quick
+    follow td_lvl_x = if(todo_new_level == 1, 0, 1)
+    prop td_flt_x = 0 ~quick
+    follow td_flt_x = clamp(todo_filter, 0, 4)
+    prop td_prog_s = 0 ~sp_calm
+    follow td_prog_s = clamp(todo_done_ratio, 0, 1)
+
+    component TodoRow(r: record) {
+        measure r_title_m
+        group {
+            size: 612, 66
+            let rc = if(r.level == 1, primary, secondary)
+            let rhot = max(r_card.hover, max(r_chk.hover, max(r_lvl.hover, r_del.hover)))
+
+            //  Borderless flat row with delicate hairline separator and subtle hover wash.
+            box { show: r.index > 0; from: 0, 0; size: 612, 1; color: #ffffff; opacity: 8% }
+            box { from: 0, 3; size: 612, 60; corner: 8; color: #ffffff; opacity: 5% * rhot }
+            //  Left priority tick (P1 primary / P2 secondary).
+            box { from: 0, 15; size: 2.5, 36; corner: 1.25; color: rc; opacity: if(r.done, 34%, 96%) }
+
+            //  Hover tracking base zone (non-destructive so scrolling never misfires).
+            zone box r_card { from: 0, 0; size: 612, 66; corner: 8; label: r.title }
+
+            //  Flat completion checkbox (outline when open, solid accent fill when done).
+            box { at: 25, 33; size: 18, 18; corner: 5; color: rc; opacity: if(r.done, 94%, 12% * r_chk.hover) }
+            box { at: 25, 33; size: 18, 18; corner: 5; stroke: 1.5; color: rc; opacity: if(r.done, 100%, 72% + 28% * r_chk.hover) }
+            path {
+                at: 25, 33
+                stroke: 1.9
+                color: if(r.done, #0a1014, rc)
+                opacity: if(r.done, 96%, 35% * r_chk.hover)
+                move -4.0, 0.2
+                line -1.1, 3.1
+                line 4.3, -3.1
+            }
+            zone box r_chk { at: 25, 33; size: 32, 32; corner: 8; cursor: pointer; role: button; checked: r.done; label: "Toggle complete" }
+            on press r_chk { emit ui_sound; emit todo_row_toggle(r.index) }
+
+            //  Task title (muted + tight strikethrough when completed).
+            text r.title {
+                at: 48, 22
+                anchor: left center
+                size: 14.5
+                weight: 600
+                color: if(r.done, faint, ink)
+                width: 454
+                lines: 1
+                tight: true
+                measure: r_title_m
+                family: "Noto Sans CJK SC"
+            }
+            box { from: 48, 23.5; size: min(454, r_title_m.width), 1.3; color: faint; opacity: 66%; show: r.done and r_title_m.width > 1 }
+
+            //  Flat metadata row: added time + completed time (or ACTIVE marker).
+            ellipse { at: 50, 45; radius: 2; color: faint; opacity: 78% }
+            text r.created_txt {
+                at: 58, 45
+                anchor: left center
+                size: 11
+                weight: 500
+                color: mix(ink, faint, 0.72)
+                width: 142
+                lines: 1
+                family: "Space Grotesk"
+            }
+
+            group {
+                show: r.has_done
+                path { at: 208, 45; stroke: 1.4; color: rc; opacity: 96%; move -2.8, 0.2; line -0.6, 2.2; line 3.2, -2.2 }
+                text r.done_txt {
+                    at: 218, 45
+                    anchor: left center
+                    size: 11
+                    weight: 600
+                    color: mix(ink, rc, 0.58)
+                    width: 150
+                    lines: 1
+                    family: "Space Grotesk"
+                }
+            }
+            group {
+                show: not r.done
+                ellipse { at: 202, 45; radius: 1.5; color: faint; opacity: 75% }
+                text "ACTIVE" {
+                    at: 210, 45
+                    anchor: left center
+                    size: 10
+                    weight: 700
+                    letter_move: letter * 0.8, 0
+                    color: mix(faint, rc, 0.68)
+                    family: "Space Grotesk"
+                }
+            }
+
+            //  Flat inline priority toggle (click to switch P1 <-> P2).
+            box { from: 518, 20; size: 50, 26; corner: 6; color: rc; opacity: 14% * r_lvl.hover }
+            ellipse { at: 530, 33; radius: 2.5; color: rc; opacity: if(r.done, 48%, 96%) }
+            text "P1" { at: 540, 33; anchor: left center; size: 11.5; weight: 700; color: if(r.done, faint, primary); show: r.level == 1; family: "Space Grotesk" }
+            text "P2" { at: 540, 33; anchor: left center; size: 11.5; weight: 700; color: if(r.done, faint, secondary); show: r.level != 1; family: "Space Grotesk" }
+            zone box r_lvl { from: 518, 20; size: 50, 26; corner: 6; cursor: pointer; role: button; label: "Switch priority" }
+            on press r_lvl { emit ui_sound; emit todo_row_level(r.index) }
+
+            //  Flat borderless delete icon button.
+            ellipse { at: 596, 33; radius: 12; color: alert; opacity: 16% * r_del.hover }
+            line { from: 592, 29; to: 600, 37; width: 1.5; color: mix(mix(ink, faint, 0.45), alert, r_del.hover); opacity: 82% + 18% * r_del.hover }
+            line { from: 600, 29; to: 592, 37; width: 1.5; color: mix(mix(ink, faint, 0.45), alert, r_del.hover); opacity: 82% + 18% * r_del.hover }
+            zone box r_del { at: 596, 33; size: 28, 28; corner: 14; cursor: pointer; role: button; label: "Delete task" }
+            on press r_del { emit ui_sound; emit todo_row_del(r.index) }
+        }
+    }
+
+    //  ── Panel Frame + Modal Shield (follows NotchFrame backdrop identically) ─
+    zone box td_shield { from: 0, 0; size: td.w, td.h; active: todo_open; label: "Todo panel" }
+    on press td_shield { todo_open = todo_open }
+
+    clip inset 0 box { from: 0, 0; size: td.w, td.h; corner: 26 }
+    PanelBackdrop(0, 0, td.w, td.h, 26)
+
+    //  ── Header Row (no top divider line, matching other panels) ───────────
+    ellipse { at: 28, 26; radius: 3.2; color: primary; opacity: 100% }
+    text "TODO" { at: 40, 26; anchor: left center; size: 12; weight: 700; color: mix(ink, primary, 0.45); letter_move: letter * 1.4, 0; family: "Space Grotesk" }
+
+    //  Flat borderless "CLEAR DONE" action (shown only when completed tasks exist).
+    group {
+        show: todo_done_cnt > 0
+        box { from: 510, 14; size: 92, 24; corner: 6; color: alert; opacity: 14% * td_clear_btn.hover }
+        text "CLEAR DONE" { at: 556, 26; anchor: center; size: 10; weight: 700; letter_move: letter * 0.8, 0; color: mix(mix(ink, faint, 0.45), alert, 0.25 + 0.75 * td_clear_btn.hover); family: "Space Grotesk" }
+    }
+    zone box td_clear_btn { from: 510, 14; size: 92, 24; corner: 6; cursor: pointer; active: todo_open and todo_done_cnt > 0; role: button; label: "Clear completed tasks" }
+    on press td_clear_btn { emit ui_sound; emit todo_clear_done }
+
+    //  Flat borderless Close button.
+    ellipse { at: 624, 26; radius: 12; color: #ffffff; opacity: 12% * td_close_btn.hover }
+    line { from: 620, 22; to: 628, 30; width: 1.5; color: mix(mix(ink, faint, 0.45), ink, td_close_btn.hover); opacity: 84% + 16% * td_close_btn.hover }
+    line { from: 628, 22; to: 620, 30; width: 1.5; color: mix(mix(ink, faint, 0.45), ink, td_close_btn.hover); opacity: 84% + 16% * td_close_btn.hover }
+    zone box td_close_btn { at: 624, 26; size: 28, 28; corner: 14; cursor: pointer; role: button; label: "Close todo panel" }
+    on press td_close_btn { emit ui_sound; emit todo_close }
+
+    //  ── Flat 4-Column KPI Strip (clickable quick filters, zero card boxes) ─
+    //  Vertical hairlines separating the 4 metrics.
+    box { from: 177, 62; size: 1, 34; color: #ffffff; opacity: 8% }
+    box { from: 330, 62; size: 1, 34; color: #ffffff; opacity: 8% }
+    box { from: 483, 62; size: 1, 34; color: #ffffff; opacity: 8% }
+
+    //  0: OPEN
+    let td.k0_on = todo_filter == 1
+    box { from: 24, 52; size: 147, 56; corner: 8; color: #ffffff; opacity: if(td.k0_on, 6%, 4% * td_kpi_open.hover) }
+    box { from: 36, 106; size: 32, 2; corner: 1; color: ink; opacity: if(td.k0_on, 85%, 35% * td_kpi_open.hover) }
+    text "OPEN" { at: 36, 65; anchor: left center; size: 10; weight: 700; letter_move: letter * 1.2, 0; color: mix(ink, faint, 0.55); family: "Space Grotesk" }
+    text todo_open_txt { at: 36, 90; anchor: left center; size: 24; weight: 700; color: ink; family: "Space Grotesk" }
+    zone box td_kpi_open { from: 24, 52; size: 147, 56; corner: 8; cursor: pointer; role: button; label: "Filter open tasks" }
+    on press td_kpi_open { emit ui_sound; todo_filter = if(todo_filter == 1, 0, 1) }
+
+    //  1: P1 (primary)
+    let td.k1_on = todo_filter == 2
+    box { from: 183, 52; size: 141, 56; corner: 8; color: primary; opacity: if(td.k1_on, 8%, 5% * td_kpi_p1.hover) }
+    box { from: 195, 106; size: 32, 2; corner: 1; color: primary; opacity: if(td.k1_on, 96%, 35% * td_kpi_p1.hover) }
+    ellipse { at: 198, 65; radius: 2.5; color: primary; opacity: 96% }
+    text "P1" { at: 207, 65; anchor: left center; size: 10; weight: 700; letter_move: letter * 1.2, 0; color: primary; family: "Space Grotesk" }
+    text todo_p1_txt { at: 195, 90; anchor: left center; size: 24; weight: 700; color: primary; family: "Space Grotesk" }
+    zone box td_kpi_p1 { from: 183, 52; size: 141, 56; corner: 8; cursor: pointer; role: button; label: "Filter P1 tasks" }
+    on press td_kpi_p1 { emit ui_sound; todo_filter = if(todo_filter == 2, 0, 2) }
+
+    //  2: P2 (secondary)
+    let td.k2_on = todo_filter == 3
+    box { from: 336, 52; size: 141, 56; corner: 8; color: secondary; opacity: if(td.k2_on, 8%, 5% * td_kpi_p2.hover) }
+    box { from: 348, 106; size: 32, 2; corner: 1; color: secondary; opacity: if(td.k2_on, 96%, 35% * td_kpi_p2.hover) }
+    ellipse { at: 351, 65; radius: 2.5; color: secondary; opacity: 96% }
+    text "P2" { at: 360, 65; anchor: left center; size: 10; weight: 700; letter_move: letter * 1.2, 0; color: secondary; family: "Space Grotesk" }
+    text todo_p2_txt { at: 348, 90; anchor: left center; size: 24; weight: 700; color: secondary; family: "Space Grotesk" }
+    zone box td_kpi_p2 { from: 336, 52; size: 141, 56; corner: 8; cursor: pointer; role: button; label: "Filter P2 tasks" }
+    on press td_kpi_p2 { emit ui_sound; todo_filter = if(todo_filter == 3, 0, 3) }
+
+    //  3: DONE
+    let td.k3_on = todo_filter == 4
+    box { from: 489, 52; size: 147, 56; corner: 8; color: #ffffff; opacity: if(td.k3_on, 6%, 4% * td_kpi_done.hover) }
+    box { from: 501, 106; size: 32, 2; corner: 1; color: mix(primary, secondary, 0.5); opacity: if(td.k3_on, 90%, 35% * td_kpi_done.hover) }
+    text "DONE" { at: 501, 65; anchor: left center; size: 10; weight: 700; letter_move: letter * 1.2, 0; color: mix(ink, faint, 0.55); family: "Space Grotesk" }
+    text todo_done_txt { at: 501, 90; anchor: left center; size: 24; weight: 700; color: mix(ink, faint, 0.25); family: "Space Grotesk" }
+    zone box td_kpi_done { from: 489, 52; size: 147, 56; corner: 8; cursor: pointer; role: button; label: "Filter completed tasks" }
+    on press td_kpi_done { emit ui_sound; todo_filter = if(todo_filter == 4, 0, 4) }
+
+    //  ── Single-Layer Flat Composer Row ──────────────────────────────────
+    let td.comp_hot = max(td_add_btn.hover, max(td_input_hit.hover, max(td_lv1_btn.hover, td_lv2_btn.hover)))
+    box { from: 24, 122; size: 612, 42; corner: 10; color: #ffffff; opacity: 4% + 3% * td.comp_hot }
+    box { from: 24, 122; size: 612, 42; corner: 10; stroke: 1; color: mix(#ffffff24, td.new_col, 0.35 + 0.4 * td.comp_hot) }
+    box { from: 25, 131; size: 2.5, 24; corner: 1.25; color: td.new_col; opacity: 96% }
+
+    //  Inline flat P1 / P2 priority switcher.
+    let td.ltx = 36 + clamp(td_lvl_x, 0, 1) * 40
+    box { from: td.ltx, 129; size: 38, 28; corner: 6; color: td.new_col; opacity: 16% }
+    box { from: td.ltx + 6, 155; size: 26, 2; corner: 1; color: td.new_col; opacity: 96% }
+    text "P1" { at: 55, 143; anchor: center; size: 12; weight: 700; color: if(todo_new_level == 1, primary, faint); family: "Space Grotesk" }
+    text "P2" { at: 95, 143; anchor: center; size: 12; weight: 700; color: if(todo_new_level == 2, secondary, faint); family: "Space Grotesk" }
+    zone box td_lv1_btn { from: 36, 127; size: 38, 32; corner: 6; cursor: pointer; role: button; selected: todo_new_level == 1; label: "Priority 1" }
+    on press td_lv1_btn { emit ui_sound; todo_new_level = 1; focus todo_input }
+    zone box td_lv2_btn { from: 76, 127; size: 38, 32; corner: 6; cursor: pointer; role: button; selected: todo_new_level == 2; label: "Priority 2" }
+    on press td_lv2_btn { emit ui_sound; todo_new_level = 2; focus todo_input }
+
+    //  Thin vertical divider between priority switch and text input.
+    box { from: 122, 133; size: 1, 20; color: #ffffff; opacity: 12% }
+
+    //  Direct flat text input (no recessed basin box).
+    zone box td_input_hit { from: 130, 124; size: 420, 38; cursor: text; label: "Focus task input" }
+    on press td_input_hit { focus todo_input }
+    input todo_input {
+        at: 134, 132
+        width: 412
+        size: 14.5
+        color: ink
+        family: "Noto Sans CJK SC"
+        placeholder: "Add a task...  Enter to add · Tab to switch P1/P2"
+        label: "New task title"
+    }
+
+    //  Flat + ADD action button tinted by selected priority.
+    box { from: 556, 128; size: 74, 30; corner: 7; color: td.new_col; opacity: 15% + 14% * td_add_btn.hover }
+    box { from: 556, 128; size: 74, 30; corner: 7; stroke: 1; color: td.new_col; opacity: 52% + 40% * td_add_btn.hover }
+    text "+ ADD" { at: 593, 143; anchor: center; size: 11.5; weight: 700; letter_move: letter * 0.6, 0; color: ink; family: "Space Grotesk" }
+    zone box td_add_btn { from: 556, 128; size: 74, 30; corner: 7; cursor: pointer; role: button; label: "Add task" }
+    on press td_add_btn { emit todo_add; focus todo_input }
+
+    //  ── Flat Underline Filter Tabs & Primary->Secondary Progress Bar ────
+    box { from: 24, 213; size: 612, 1; color: #ffffff; opacity: 10% }
+    box { from: 24 + clamp(td_flt_x, 0, 4) * 70 + 10, 212; size: 50, 2; corner: 1; color: td.flt_col; opacity: 96% }
+
+    repeat f in 0..5 {
+        let fx = 24 + f * 70
+        let f_on = todo_filter == f
+        let f_col = if(f == 2, primary, if(f == 3, secondary, ink))
+        ellipse { at: fx + 21, 196; radius: 2.5; color: f_col; opacity: if(f_on, 98%, 70%); show: f == 2 or f == 3 }
+        text pick(f, "ALL", "ACTIVE", "P1", "P2", "DONE") {
+            at: fx + if(f == 2 or f == 3, 41, 35), 196
+            anchor: center
+            size: 11
+            weight: 700
+            letter_move: letter * 0.8, 0
+            color: if(f_on, f_col, mix(faint, f_col, 0.35 * td_flt_btn.$f.hover))
+            family: "Space Grotesk"
+        }
+        zone box td_flt_btn.$f { from: fx, 180; size: 70, 32; cursor: pointer; role: button; selected: f_on; label: pick(f, "All tasks", "Active tasks", "P1 tasks", "P2 tasks", "Completed tasks") }
+        on press td_flt_btn.$f { emit ui_sound; todo_filter = f }
+    }
+
+    text todo_rate_txt { at: 636, 192; anchor: right center; size: 10.5; weight: 600; letter_move: letter * 0.5, 0; color: mix(ink, faint, 0.55); family: "Space Grotesk" }
+    box { from: 416, 205; size: 220, 2; corner: 1; color: ink; opacity: 14% }
+    body {
+        show: todo_done_cnt > 0
+        gradient: 416, 205 to 636, 205, primary, secondary
+        box { from: 416, 205; size: max(6, 220 * clamp(td_prog_s, 0, 1)), 2; corner: 1 }
+    }
+
+    //  ── Virtualized Scrollable Flat Task List ───────────────────────────
+    column todo_list {
+        at: 24, 222
+        view: 612, 438
+        step: 66
+        gap: 0
+        content: todo_rows.count * 66
+        for r in todo_rows { TodoRow(r) }
+    }
+
+    let td.lmax = max(1, todo_list.content - todo_list.height)
+    let td.lth = max(40, 438 * min(1, 438 / max(1, todo_list.content)))
+    box { from: 644, 222; size: 3, 438; corner: 1.5; color: ink; opacity: 8%; show: todo_list.content > todo_list.height }
+    box { from: 644, 222 + (438 - td.lth) * clamp(todo_list.scroll / td.lmax, 0, 1); size: 3, td.lth; corner: 1.5; color: primary; opacity: 64%; show: todo_list.content > todo_list.height }
+
+    //  Minimal flat empty state.
+    group {
+        show: todo_rows.count < 1
+        ellipse { at: 330, 412; radius: 22; stroke: 1.5; color: td.flt_col; opacity: 52% }
+        path { at: 330, 412; stroke: 1.8; color: td.flt_col; opacity: 88%; move -6.0, 0.2; line -1.8, 4.5; line 6.8, -4.8 }
+        text todo_empty_txt { at: 330, 456; anchor: center; size: 12.5; weight: 500; color: mix(ink, faint, 0.6); family: "Space Grotesk" }
+    }
+
+    //  Keyboard UX: auto-focus composer on open, Tab switches P1<->P2, Esc closes.
+    on change todo_open while todo_open { td_focus: 1 after 120ms }
+    on change todo_open while not todo_open { td_focus: 0 }
+    on change td_focus > 0.05 while todo_open { focus todo_input }
+    on key Escape while todo_open { emit todo_close }
+    on key Tab while todo_open { emit ui_sound; todo_new_level = if(todo_new_level == 1, 2, 1) }
+}

@@ -49,6 +49,7 @@ echo 'render · this scene does not keep up: 12.1 ms a frame'
 echo 'render · captures of a glass go straight onto the card (480×560), the processor never reads them'
 echo 'render · the compositor is not showing this surface: painting once a second until it shows it again'
 echo 'render · the compositor is showing it again'
+echo 'cycle  ·  569 frames · mean 19.71 ms · p99  66.67 ms · max  66.67 ms · reading the scene 1.02 ms · with the logic blocked: 0 frames, max 0.00 ms'
 echo 'render · failed to import capture'
 echo 'kept line'
 echo 'fatal kept on stderr' >&2
@@ -62,9 +63,11 @@ PLEAMAR="$tmp/fake-pleamar" PLEAMAR_RENDER_LOG=1 "$root/bin/pleamar-shell" notch
 grep -q '^render · slow frame' "$tmp/unfiltered" || { echo "PLEAMAR_RENDER_LOG did not restore logs" >&2; exit 1; }
 ! grep -q '^render · captures of a glass' "$tmp/filtered" || { echo "render filter left capture notices" >&2; exit 1; }
 ! grep -q '^render · the compositor is' "$tmp/filtered" || { echo "render filter left compositor pacing notices" >&2; exit 1; }
+! grep -q '^cycle[[:space:]]\+·' "$tmp/filtered" || { echo "render filter left cycle stats" >&2; exit 1; }
 grep -q '^render · failed to import capture' "$tmp/filtered" || { echo "render filter ate a failure" >&2; exit 1; }
 grep -q '^render · captures of a glass' "$tmp/unfiltered" || { echo "PLEAMAR_RENDER_LOG did not restore capture notices" >&2; exit 1; }
 grep -q '^render · the compositor is not showing this surface' "$tmp/unfiltered" || { echo "PLEAMAR_RENDER_LOG did not restore compositor notices" >&2; exit 1; }
+grep -q '^cycle  ·  569 frames' "$tmp/unfiltered" || { echo "PLEAMAR_RENDER_LOG did not restore cycle stats" >&2; exit 1; }
 bash -n "$root/bin/pleamar-shell" "$root/bin/pleamar-lock" "$root/bin/pleamar-lock-keeper" "$root/bin/pleamar-settingskeys"
 
 #  lockscreen.plm must declare `screens: all` unquoted (quoted `"all"` matches a
@@ -77,22 +80,35 @@ grep -qE '^[[:space:]]*screens:[[:space:]]*all([[:space:]]|$)' "$root/lockscreen
 import json, sys
 row = json.load(sys.stdin)
 assert "cpu" in row and "mem" in row and "net" in row and "disk" in row
+assert "app_rx" in row["net"] and "app_tx" in row["net"], row["net"]
+assert "procs" in row and isinstance(row["procs"], list)
+if row["procs"]:
+    assert "mem_mb" in row["procs"][0], row["procs"][0]
+assert "net_procs" in row and isinstance(row["net_procs"], list)
+if row["net_procs"]:
+    np = row["net_procs"][0]
+    assert "n" in np and "rx" in np and "tx" in np, np
 '
 
 #  Bar widgets use --lite mode: ensure its first JSON line arrives promptly.
 python3 -B - "$root/bin/pleamar-sysmon" <<'PY'
 import json, subprocess, sys
-proc = subprocess.Popen([sys.argv[1], "--lite"], stdout=subprocess.PIPE, text=True)
-try:
-    line = proc.stdout.readline()
-finally:
-    proc.terminate()
-    proc.wait(timeout=4)
-row = json.loads(line)
-assert row.get("lite") is True, row
-assert "cpu" in row and "total" in row["cpu"], row
-assert "mem" in row and "total" in row["mem"] and "used" in row["mem"], row
-assert "net" in row and "rx" in row["net"] and "tx" in row["net"], row
+for flags in (["--lite"], ["--lite", "--gpu"], ["--lite", "--gpu", "--net"]):
+    proc = subprocess.Popen([sys.argv[1], *flags], stdout=subprocess.PIPE, text=True)
+    try:
+        line = proc.stdout.readline()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=4)
+    row = json.loads(line)
+    assert row.get("lite") is True, row
+    assert "cpu" in row and "total" in row["cpu"], row
+    assert "mem" in row and "total" in row["mem"] and "used" in row["mem"], row
+    assert "net" in row and "rx" in row["net"] and "tx" in row["net"], row
+    if "--gpu" in flags:
+        assert "gpu" in row, row
+    if "--net" in flags:
+        assert "app_rx" in row["net"] and "app_tx" in row["net"], row["net"]
 PY
 
 #  The calendar's countdown follows the month on screen, not the month of
@@ -144,6 +160,9 @@ assert ncd is not None, cur
 expected_title = "PastTest" if today.day == 1 else "NextTest"
 assert ncd["title"] == expected_title, ncd
 assert ncd["days"] >= 0 and ncd["days_txt"] and ncd["label"].startswith(expected_title), ncd
+assert isinstance(cur.get("upcoming"), list) and len(cur["upcoming"]) >= 1, cur
+assert cur["upcoming"][0]["title"] == expected_title, cur["upcoming"]
+assert cur.get("upcoming_total", 0) >= 1, cur
 assert len(nxt["days"]) == 42
 assert all(c["hover"] for c in nxt["days"])
 if shutil.which("ccal"):

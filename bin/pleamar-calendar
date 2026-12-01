@@ -281,18 +281,42 @@ def build(year, month):
             continue
         delta = (when - today).days
         if delta >= 0:
-            upcoming.append((delta, when, title))
+            cal_kind = str(item.get("calendar", "solar"))
+            lunar_info = maps.get(when.year, ({}, {}))[0].get((when.year, when.month, when.day))
+            if cal_kind == "lunar" and lunar_info:
+                badge = "农历" + ("闰" if lunar_info["leap"] else "") + lunar_info["month"] + LUNAR_DAYS[lunar_info["d"]]
+            elif cal_kind == "lunar":
+                badge = "农历"
+            else:
+                badge = "公历"
+            days_txt = "今天" if delta == 0 else f"{delta}天"
+            date_short = f"{when.month}月{when.day}日"
+            full_date = f"{when.year}年{when.month}月{when.day}日" if when.year != today.year else date_short
+            wd_short = "周" + WEEKDAY_SHORT[when.weekday()]
+            prog = round(max(0.0, min(1.0, 1.0 - delta / 365.0)), 4)
+            upcoming.append((delta, when, title, {
+                "title": title,
+                "days": delta,
+                "days_txt": days_txt,
+                "date": date_short,
+                "full_date": full_date,
+                "weekday": wd_short,
+                "calendar": cal_kind,
+                "badge": badge,
+                "progress": prog,
+                "label": f"{title}{days_txt}",
+            }))
     upcoming.sort(key=lambda row: (row[0], row[2]))
+    upcoming_rows = [row[3] for row in upcoming[:6]]
     next_countdown = None
-    if upcoming:
-        delta, when, title = upcoming[0]
-        days_txt = "今天" if delta == 0 else f"{delta}天"
+    if upcoming_rows:
+        first_up = upcoming_rows[0]
         next_countdown = {
-            "title": title,
-            "days": delta,
-            "days_txt": days_txt,
-            "date": f"{when.month}月{when.day}日",
-            "label": f"{title}{days_txt}",
+            "title": first_up["title"],
+            "days": first_up["days"],
+            "days_txt": first_up["days_txt"],
+            "date": first_up["date"],
+            "label": first_up["label"],
         }
 
     # Monday-first grid, six rows, including the surrounding month's days.
@@ -378,6 +402,8 @@ def build(year, month):
                             else f"{view.month}月倒计时"),
         "countdowns": countdowns[:2],
         "next_countdown": next_countdown,
+        "upcoming": upcoming_rows,
+        "upcoming_total": len(upcoming),
     }
 
 

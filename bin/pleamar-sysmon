@@ -15,9 +15,12 @@ import glob
 import json
 import os
 import platform
+import pwd
 import re
+import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -25,6 +28,24 @@ import time
 TICKS = os.sysconf("SC_CLK_TCK")
 PAGE = os.sysconf("SC_PAGE_SIZE")
 NCPU = os.cpu_count() or 1
+MY_UID = os.getuid()
+HAS_NVIDIA_SMI = shutil.which("nvidia-smi") is not None
+AMD_DRM_CARDS = sorted(glob.glob("/sys/class/drm/card[0-9]/device"))
+
+NETLINK_SOCK_DIAG = 4
+SOCK_DIAG_BY_FAMILY = 20
+NLM_F_REQUEST = 1
+NLM_F_DUMP = 0x300
+NLMSG_DONE = 3
+NLMSG_ERROR = 2
+INET_DIAG_INFO = 2
+TCP_STATES_ACTIVE = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 8) | (1 << 9) | (1 << 11)
+TCP_STATES_LISTEN = 1 << 10
+PROXY_NAME_HINTS = (
+    "nautilus", "clash", "mihomo", "sing-box", "xray", "v2ray",
+    "privoxy", "sslocal", "trojan", "hysteria", "tuic",
+    "v2raya", "flclash", "nekobox", "nekoray", "shadowsocks",
+)
 
 
 def read(path, default=""):
@@ -125,24 +146,46 @@ def mounts():
     return out[:6]
 
 
-def gpu():
-    try:
-        r = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,fan.speed,clocks.sm,clocks.mem",
-             "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3)
-        if r.returncode == 0 and r.stdout.strip():
-            f = [x.strip() for x in r.stdout.strip().splitlines()[0].split(",")]
+def gpu_util():
+    """Fast GPU utilization percentage (0..100) for top-bar --lite --gpu mode."""
+    if HAS_NVIDIA_SMI:
+        try:
+            r = subprocess.run(
+                ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=2)
+            if r.returncode == 0 and r.stdout.strip():
+                return float(r.stdout.strip().splitlines()[0].strip())
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+    for card in AMD_DRM_CARDS:
+        busy = read(card + "/gpu_busy_percent").strip()
+        if busy:
+            try:
+                return float(busy)
+            except ValueError:
+                pass
+    return None
 
-            def num(s):
-                try:
-                    return float(s)
-                except ValueError:
-                    return None
-            return {"name": f[0], "util": num(f[1]), "mem_used": num(f[2]), "mem_total": num(f[3]), "temp": num(f[4]),
-                    "power": num(f[5]), "power_max": num(f[6]), "fan": num(f[7]), "clock": num(f[8]), "mem_clock": num(f[9])}
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    for card in sorted(glob.glob("/sys/class/drm/card[0-9]/device")):
+
+def gpu():
+    if HAS_NVIDIA_SMI:
+        try:
+            r = subprocess.run(
+                ["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,fan.speed,clocks.sm,clocks.mem",
+                 "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3)
+            if r.returncode == 0 and r.stdout.strip():
+                f = [x.strip() for x in r.stdout.strip().splitlines()[0].split(",")]
+
+                def num(s):
+                    try:
+                        return float(s)
+                    except ValueError:
+                        return None
+                return {"name": f[0], "util": num(f[1]), "mem_used": num(f[2]), "mem_total": num(f[3]), "temp": num(f[4]),
+                        "power": num(f[5]), "power_max": num(f[6]), "fan": num(f[7]), "clock": num(f[8]), "mem_clock": num(f[9])}
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    for card in AMD_DRM_CARDS:
         busy = read(card + "/gpu_busy_percent").strip()
         if busy:
             used = read(card + "/mem_info_vram_used").strip()
@@ -249,8 +292,8 @@ def procs(prev, now, elapsed, mem_total_kb):
         except (OSError, ValueError, IndexError):
             continue
         cur[d] = ticks
-        if d in prev and elapsed > 0:
-            cpu = (ticks - prev[d]) / TICKS / elapsed * 100.0
+        if elapsed > 0:
+            cpu = max(0.0, (ticks - prev[d]) / TICKS / elapsed * 100.0) if d in prev else 0.0
             rows.append((cpu, comm, rss))
     # One line for each program, not each process: a browser is dozens of them.
     by = {}
@@ -258,9 +301,298 @@ def procs(prev, now, elapsed, mem_total_kb):
         a = by.setdefault(comm, [0.0, 0])
         a[0] += cpu
         a[1] += rss
-    ranked = sorted(((v[0], k, v[1]) for k, v in by.items()), reverse=True)
-    top = [{"n": c[:22], "cpu": round(p, 1), "mem": round(r / 1024 / mem_total_kb * 100, 1) if mem_total_kb else 0} for p, c, r in ranked[:8]]
+    items = [(v[0], k, v[1]) for k, v in by.items()]
+    by_cpu = sorted(items, key=lambda x: (x[0], x[2]), reverse=True)[:12]
+    by_mem = sorted(items, key=lambda x: (x[2], x[0]), reverse=True)[:12]
+    picked = {}
+    for p, c, r in by_cpu + by_mem:
+        if c not in picked:
+            picked[c] = (p, c, r)
+    ranked = sorted(picked.values(), key=lambda x: (x[0], x[2]), reverse=True)
+    top = [{
+        "n": c[:22],
+        "cpu": round(p, 1),
+        "mem": round(r / 1024 / mem_total_kb * 100, 1) if mem_total_kb else 0,
+        "mem_mb": round(r / 1048576, 1),
+    } for p, c, r in ranked]
     return cur, top
+
+
+def _is_loopback(fam, addr_bytes):
+    if fam == socket.AF_INET:
+        return addr_bytes[0] == 127
+    if addr_bytes == b"\x00" * 15 + b"\x01":
+        return True
+    if addr_bytes[:12] == b"\x00" * 10 + b"\xff\xff" and addr_bytes[12] == 127:
+        return True
+    return False
+
+
+def _dump_tcp_sockets(states, want_info=True):
+    """Query Linux NETLINK_SOCK_DIAG for IPv4/IPv6 TCP sockets and tcp_info counters."""
+    out = []
+    ext = (1 << (INET_DIAG_INFO - 1)) if want_info else 0
+    try:
+        s = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_SOCK_DIAG)
+    except OSError:
+        return out
+    try:
+        s.bind((0, 0))
+        s.settimeout(0.5)
+        for fam in (socket.AF_INET, socket.AF_INET6):
+            req = struct.pack("=BBBBI", fam, socket.IPPROTO_TCP, ext, 0, states) + b"\x00" * 48
+            nlmsg = struct.pack("=IHHII", 16 + len(req), SOCK_DIAG_BY_FAMILY, NLM_F_REQUEST | NLM_F_DUMP, 1, 0) + req
+            try:
+                s.send(nlmsg)
+            except OSError:
+                continue
+            while True:
+                try:
+                    data = s.recv(65536)
+                except OSError:
+                    break
+                pos = 0
+                done = False
+                while pos + 16 <= len(data):
+                    nl_len, nl_type, _, _, _ = struct.unpack_from("=IHHII", data, pos)
+                    if nl_len < 16 or pos + nl_len > len(data):
+                        break
+                    if nl_type == NLMSG_DONE or nl_type == NLMSG_ERROR:
+                        done = True
+                        break
+                    if nl_type == SOCK_DIAG_BY_FAMILY and pos + 88 <= len(data):
+                        off = pos + 16
+                        rfam = data[off]
+                        sport, dport = struct.unpack_from("!HH", data, off + 4)
+                        src = data[off + 8 : off + 24]
+                        dst = data[off + 24 : off + 40]
+                        cookie = struct.unpack_from("=Q", data, off + 44)[0]
+                        uid, inode = struct.unpack_from("=II", data, off + 64)
+                        rx = tx = 0
+                        if want_info:
+                            apos = off + 72
+                            aend = pos + nl_len
+                            while apos + 4 <= aend:
+                                rta_len, rta_type = struct.unpack_from("=HH", data, apos)
+                                if rta_len < 4 or apos + rta_len > aend:
+                                    break
+                                if (rta_type & 0x7FFF) == INET_DIAG_INFO:
+                                    ti = data[apos + 4 : apos + rta_len]
+                                    if len(ti) >= 208:
+                                        rx = struct.unpack_from("=Q", ti, 128)[0]
+                                        tx = struct.unpack_from("=Q", ti, 200)[0]
+                                    elif len(ti) >= 136:
+                                        tx, rx = struct.unpack_from("=QQ", ti, 120)
+                                    break
+                                apos += (rta_len + 3) & ~3
+                        out.append((rfam, sport, dport, src, dst, cookie, uid, inode, rx, tx))
+                    pos += (nl_len + 3) & ~3
+                if done:
+                    break
+    except OSError:
+        return out
+    finally:
+        s.close()
+    return out
+
+
+class NetProcSampler:
+    """Per-program TCP download/upload rates via NETLINK_SOCK_DIAG + cached /proc/*/fd."""
+
+    def __init__(self):
+        self.prev = {}              # sock_key -> (rx, tx)
+        self.initialized = False
+        self.inode_map = {}         # inode -> comm
+        self.unknown_at = {}        # inode -> timestamp of last scan miss
+        self.uid_names = {}         # uid -> "system (<user>)"
+        self.known_proxies = set()  # (port, owner) confirmed as local proxies
+
+    def _uid_label(self, uid):
+        lbl = self.uid_names.get(uid)
+        if lbl is None:
+            try:
+                uname = pwd.getpwuid(uid).pw_name
+            except KeyError:
+                uname = str(uid)
+            lbl = "system (%s)" % uname
+            self.uid_names[uid] = lbl
+        return lbl
+
+    def _refresh_inodes(self, needed, now):
+        miss = False
+        for ino in needed:
+            if ino in self.inode_map:
+                continue
+            last = self.unknown_at.get(ino)
+            if last is None or (now - last) >= 6.0:
+                miss = True
+                break
+        if not miss:
+            return
+        fresh = {}
+        for d in os.listdir("/proc"):
+            if not d.isdigit():
+                continue
+            fd_dir = "/proc/%s/fd" % d
+            try:
+                fds = os.listdir(fd_dir)
+            except OSError:
+                continue
+            comm = None
+            for fd in fds:
+                try:
+                    tgt = os.readlink(fd_dir + "/" + fd)
+                except OSError:
+                    continue
+                if tgt.startswith("socket:["):
+                    try:
+                        ino = int(tgt[8:-1])
+                    except ValueError:
+                        continue
+                    if ino in needed:
+                        if comm is None:
+                            comm = read("/proc/%s/comm" % d).strip() or d
+                        fresh[ino] = comm
+        self.inode_map = fresh
+        self.unknown_at = {ino: now for ino in needed if ino not in fresh}
+
+    def sample(self, now, elapsed, want_rows=True):
+        active = _dump_tcp_sockets(TCP_STATES_ACTIVE, True)
+        listen = _dump_tcp_sockets(TCP_STATES_LISTEN, False)
+        needed = {row[7] for row in active if row[7] != 0 and (MY_UID == 0 or row[6] == MY_UID)}
+        needed.update(row[7] for row in listen if row[7] != 0 and (MY_UID == 0 or row[6] == MY_UID))
+        self._refresh_inodes(needed, now)
+
+        # Detect local proxy ports & processes accurately:
+        # a listening port owned by a process that holds external connections (or
+        # matches a known proxy daemon) AND receives loopback traffic from other
+        # processes (filtering out self-IPC like Electron/app local servers).
+        ext_procs = set()
+        for fam, sp, dp, src, dst, cookie, uid, ino, rx, tx in active:
+            if not (_is_loopback(fam, src) and _is_loopback(fam, dst)):
+                name = self.inode_map.get(ino)
+                if name:
+                    ext_procs.add(name)
+
+        candidate_ports = {}
+        proxy_ports = set()
+        proxy_procs = set()
+        for fam, sp, dp, src, dst, cookie, uid, ino, rx, tx in listen:
+            owner = self.inode_map.get(ino)
+            if not owner:
+                continue
+            low = owner.lower()
+            if any(h in low for h in PROXY_NAME_HINTS):
+                proxy_ports.add(sp)
+                proxy_procs.add(owner)
+                self.known_proxies.add((sp, owner))
+            elif owner in ext_procs:
+                candidate_ports[sp] = owner
+                if (sp, owner) in self.known_proxies:
+                    proxy_ports.add(sp)
+                    proxy_procs.add(owner)
+
+        if candidate_ports:
+            for fam, sp, dp, src, dst, cookie, uid, ino, rx, tx in active:
+                if _is_loopback(fam, src) and _is_loopback(fam, dst):
+                    owner = candidate_ports.get(dp)
+                    if owner and self.inode_map.get(ino) != owner:
+                        proxy_ports.add(dp)
+                        proxy_procs.add(owner)
+                        self.known_proxies.add((dp, owner))
+
+        cur = {}
+        by = {}  # name -> [drx_bytes, dtx_bytes, rx_tot, tx_tot]
+        ext_app_rx = ext_app_tx = 0
+        ext_proxy_rx = ext_proxy_tx = 0
+        lb_root_rx = lb_root_tx = 0
+        lb_user_rx = lb_user_tx = 0
+
+        for fam, sp, dp, src, dst, cookie, uid, ino, rx, tx in active:
+            if ino == 0:
+                continue
+            key = cookie if cookie else (fam, sp, dp, src, dst, ino)
+            cur[key] = (rx, tx)
+            lb = _is_loopback(fam, src) and _is_loopback(fam, dst)
+            if lb and (sp in proxy_ports or dp not in proxy_ports):
+                continue
+
+            if self.initialized and elapsed > 0:
+                prev_pair = self.prev.get(key)
+                if prev_pair is not None:
+                    drx = max(0, rx - prev_pair[0])
+                    dtx = max(0, tx - prev_pair[1])
+                else:
+                    # Brand-new socket opened since the last sample.
+                    drx, dtx = rx, tx
+            else:
+                drx = dtx = 0
+
+            name = self.inode_map.get(ino)
+            if lb:
+                # Client-side loopback socket connecting to a local proxy port.
+                if uid == 0:
+                    # Transparent proxy forwarder (e.g. dae) duplicating an app's external socket.
+                    lb_root_rx += drx
+                    lb_root_tx += dtx
+                    continue
+                lb_user_rx += drx
+                lb_user_tx += dtx
+            else:
+                if name and name in proxy_procs:
+                    ext_proxy_rx += drx
+                    ext_proxy_tx += dtx
+                else:
+                    ext_app_rx += drx
+                    ext_app_tx += dtx
+
+            if want_rows:
+                label = name or self._uid_label(uid)
+                a = by.setdefault(label, [0, 0, 0, 0])
+                a[0] += drx
+                a[1] += dtx
+                a[2] += rx
+                a[3] += tx
+
+        self.prev = cur
+        self.initialized = True
+        if elapsed <= 0:
+            return [], 0, 0
+
+        # Deduplicated total across all actual applications:
+        #   direct  = non-proxy external sockets minus transparent-proxy (root loopback) duplicates
+        #   proxied = max(all loopback-to-proxy client traffic, proxy outbound TCP traffic)
+        # Counts direct, transparently proxied (TCP or UDP upstream), explicitly proxied,
+        # and short-lived/QUIC-via-proxy flows each once without double-counting.
+        direct_rx = max(0, ext_app_rx - lb_root_rx)
+        direct_tx = max(0, ext_app_tx - lb_root_tx)
+        proxied_rx = max(lb_root_rx + lb_user_rx, ext_proxy_rx)
+        proxied_tx = max(lb_root_tx + lb_user_tx, ext_proxy_tx)
+        app_rx = round((direct_rx + proxied_rx) / elapsed)
+        app_tx = round((direct_tx + proxied_tx) / elapsed)
+
+        if not want_rows:
+            return [], app_rx, app_tx
+
+        items = [
+            (k, round(v[0] / elapsed), round(v[1] / elapsed), v[2], v[3])
+            for k, v in by.items()
+        ]
+        by_rx = sorted(items, key=lambda x: (x[1], x[3], x[2], x[4]), reverse=True)[:12]
+        by_tx = sorted(items, key=lambda x: (x[2], x[4], x[1], x[3]), reverse=True)[:12]
+        picked = {}
+        for row in by_rx + by_tx:
+            if row[0] not in picked:
+                picked[row[0]] = row
+        ranked = sorted(picked.values(), key=lambda x: (x[1] + x[2], x[3] + x[4]), reverse=True)
+        rows = [{
+            "n": n[:22],
+            "rx": rx_r,
+            "tx": tx_r,
+            "rx_tot": rx_t,
+            "tx_tot": tx_t,
+        } for n, rx_r, tx_r, rx_t, tx_t in ranked]
+        return rows, app_rx, app_tx
 
 
 def info():
@@ -272,7 +604,6 @@ def info():
     user = os.environ.get("USER") or os.environ.get("LOGNAME") or ""
     name = ""
     try:
-        import pwd
         name = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0]
         user = user or pwd.getpwuid(os.getuid()).pw_name
     except Exception:
@@ -291,6 +622,8 @@ def info():
 def main():
     once = "--once" in sys.argv
     lite = "--lite" in sys.argv
+    want_gpu = "--gpu" in sys.argv
+    want_net = "--net" in sys.argv
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     signal.signal(signal.SIGPIPE, lambda *_: sys.exit(0))
     iface = default_iface()
@@ -298,6 +631,9 @@ def main():
     c0 = cpu_times()
     net0 = net_counters(iface) if iface else None
     if lite:
+        net_sampler = NetProcSampler() if want_net else None
+        if net_sampler:
+            net_sampler.sample(t0, 0, want_rows=False)
         time.sleep(0.25 if once else 0.4)
         while True:
             now = time.time()
@@ -313,13 +649,21 @@ def main():
             net1 = net_counters(iface) if iface else None
             if net0 and net1:
                 rx, tx = max(0.0, (net1[0] - net0[0]) / dt), max(0.0, (net1[1] - net0[1]) / dt)
+            net_obj = {"iface": iface or "", "rx": round(rx), "tx": round(tx)}
+            if net_sampler:
+                _, app_rx, app_tx = net_sampler.sample(now, dt, want_rows=False)
+                net_obj["app_rx"] = app_rx
+                net_obj["app_tx"] = app_tx
             mem = meminfo()
             line = {
                 "lite": True,
                 "cpu": {"total": round(total, 1)},
                 "mem": mem,
-                "net": {"iface": iface or "", "rx": round(rx), "tx": round(tx)},
+                "net": net_obj,
             }
+            if want_gpu:
+                gu = gpu_util()
+                line["gpu"] = {"util": gu} if gu is not None else None
             sys.stdout.write(json.dumps(line, separators=(",", ":")) + "\n")
             sys.stdout.flush()
             if once:
@@ -328,9 +672,10 @@ def main():
             time.sleep(max(0.1, 1.0 - (time.time() - now)))
     dk0 = disk_counters()
     p0, _ = procs({}, None, 0, 1)
+    net_sampler = NetProcSampler()
+    net_sampler.sample(t0, 0, want_rows=True)
     tp = t0
-    last_proc, last_gpu, last_temps, last_mounts = None, None, None, None
-    top, g, temps, fans, mnts = [], None, [], [], []
+    top, net_top, g, temps, fans, mnts = [], [], None, [], [], []
     first = True
     tick = 0
     time.sleep(0.25 if once else 1.0)
@@ -362,6 +707,7 @@ def main():
         dk1 = disk_counters()
         dread, dwrite = (dk1[0] - dk0[0]) / dt, (dk1[1] - dk0[1]) / dt
         mem = meminfo()
+        net_top, app_rx, app_tx = net_sampler.sample(now, dt, want_rows=True)
         if tick % 2 == 0:
             p1, top = procs(p0, now, now - tp, mem["total"])
             p0, tp = p1, now
@@ -374,9 +720,13 @@ def main():
         line = {
             "cpu": {"total": round(pct("cpu"), 1), "cores": cores, "mhz": mhz, "load": [float(x) for x in read("/proc/loadavg").split()[:3]]},
             "mem": mem,
-            "net": {"iface": iface or "", "rx": round(rx), "tx": round(tx), "rx_total": net1[0] if net1 else 0, "tx_total": net1[1] if net1 else 0},
+            "net": {
+                "iface": iface or "", "rx": round(rx), "tx": round(tx),
+                "app_rx": app_rx, "app_tx": app_tx,
+                "rx_total": net1[0] if net1 else 0, "tx_total": net1[1] if net1 else 0,
+            },
             "disk": {"read": round(dread), "write": round(dwrite), "mounts": mnts},
-            "gpu": g, "temps": temps, "fans": fans, "procs": top,
+            "gpu": g, "temps": temps, "fans": fans, "procs": top, "net_procs": net_top,
             "up": int(float(read("/proc/uptime", "0").split()[0])),
         }
         if first:

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Fetch the city weather the centre panel shows.
+"""Fetch the city weather the centre panel and desktop weather widget show.
 
 Open-Meteo is the primary source because it follows regional models closely;
 Nominatim resolves the configured city to coordinates.  wttr.in remains a
 fallback for a city that Nominatim cannot resolve.  Results are cached for
-ten minutes so opening the panel does not hammer either service.
+ten minutes (bypassed with --refresh) so opening panels does not hammer either
+service.
 """
 import argparse
 import json
@@ -21,7 +22,7 @@ CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "pl
 WEATHER_CACHE = CACHE_DIR / "weather.json"
 LOCATION_CACHE = CACHE_DIR / "weather-location.json"
 USER_AGENT = "pleamar-shell/0.1 (weather)"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 DESCRIPTIONS = {
     0: "晴", 1: "大部晴朗", 2: "多云", 3: "阴",
@@ -75,6 +76,93 @@ def parse_hm_mins(iso_str, fallback):
         return int(hh) * 60 + int(mm)
     except (ValueError, IndexError):
         return fallback
+
+
+def fmt_hm(iso_str, fallback="--:--"):
+    if not iso_str or "T" not in str(iso_str):
+        return fallback
+    try:
+        tpart = str(iso_str).split("T", 1)[1]
+        hh, mm = tpart.split(":", 2)[:2]
+        return f"{int(hh):02d}:{int(mm):02d}"
+    except (ValueError, IndexError):
+        return fallback
+
+
+def wind_dir_cn(deg):
+    dirs = ("北风", "东北风", "东风", "东南风", "南风", "西南风", "西风", "西北风")
+    try:
+        idx = int(((float(deg) % 360.0) + 22.5) // 45.0) % 8
+        return dirs[idx]
+    except (TypeError, ValueError):
+        return "微风"
+
+
+def wind_scale_cn(kmh):
+    try:
+        v = float(kmh)
+    except (TypeError, ValueError):
+        return "1级"
+    limits = (1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118)
+    for lvl, lim in enumerate(limits):
+        if v < lim:
+            return f"{lvl}级"
+    return "12级"
+
+
+def uv_label_cn(uv):
+    try:
+        v = float(uv)
+    except (TypeError, ValueError):
+        return ""
+    if v < 3:
+        return "弱"
+    if v < 6:
+        return "中等"
+    if v < 8:
+        return "强"
+    if v < 11:
+        return "很强"
+    return "极强"
+
+
+def aqi_label_cn(aqi):
+    try:
+        v = float(aqi)
+    except (TypeError, ValueError):
+        return ""
+    if v <= 50:
+        return "优"
+    if v <= 100:
+        return "良"
+    if v <= 150:
+        return "轻度"
+    if v <= 200:
+        return "中度"
+    if v <= 300:
+        return "重度"
+    return "严重"
+
+
+def fmt_vis(meters):
+    try:
+        m = float(meters)
+    except (TypeError, ValueError):
+        return "--"
+    if m >= 10000:
+        return f"{round(m / 1000)} km"
+    if m >= 1000:
+        return f"{m / 1000:.1f} km"
+    return f"{round(m)} m"
+
+
+def fmt_duration_cn(secs):
+    try:
+        total = max(0, int(round(float(secs) / 60.0)))
+    except (TypeError, ValueError):
+        return "--"
+    h, m = divmod(total, 60)
+    return f"{h}时{m:02d}分"
 
 
 def run_curl(url, timeout=12):
@@ -158,14 +246,33 @@ def num_float(value, fallback=0.0):
         return float(fallback)
 
 
+def fetch_aqi(location):
+    url = (
+        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + str(location["lat"])
+        + "&longitude=" + str(location["lon"])
+        + "&current=us_aqi,pm2_5,pm10"
+    )
+    text = run_curl(url, timeout=6)
+    if not text:
+        return {}
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return {}
+    cur = data.get("current") or {}
+    return cur if isinstance(cur, dict) else {}
+
+
 def open_meteo(location):
     url = (
         "https://api.open-meteo.com/v1/forecast?latitude=" + str(location["lat"])
         + "&longitude=" + str(location["lon"])
-        + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
-          "precipitation,weather_code,wind_speed_10m,wind_direction_10m"
-        + "&hourly=temperature_2m,weather_code"
-        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
+        + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,"
+          "precipitation,weather_code,cloud_cover,surface_pressure,"
+          "wind_speed_10m,wind_direction_10m,wind_gusts_10m,dew_point_2m"
+        + "&hourly=temperature_2m,weather_code,precipitation_probability,visibility,uv_index"
+        + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,"
+          "uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,daylight_duration"
         + "&forecast_days=5&timezone=auto"
     )
     text = run_curl(url, timeout=12)
@@ -180,6 +287,9 @@ def open_meteo(location):
     daily = data.get("daily") or {}
     if not current:
         return None
+
+    aq = fetch_aqi(location)
+
     code = int(current.get("weather_code") or 0)
     temp = number(current.get("temperature_2m"))
     feels = number(current.get("apparent_temperature"))
@@ -191,6 +301,13 @@ def open_meteo(location):
     times = hourly.get("time") or []
     temps = hourly.get("temperature_2m") or []
     codes = hourly.get("weather_code") or []
+    h_pops = hourly.get("precipitation_probability") or []
+    h_vis = hourly.get("visibility") or []
+    h_uvs = hourly.get("uv_index") or []
+
+    cur_hour_vis = None
+    cur_hour_uv = None
+    cur_hour_pop = None
     for i, stamp in enumerate(times):
         try:
             when = datetime.fromisoformat(stamp)
@@ -198,6 +315,13 @@ def open_meteo(location):
             continue
         if when < now.replace(minute=0, second=0, microsecond=0):
             continue
+        if cur_hour_vis is None:
+            if i < len(h_vis) and h_vis[i] is not None:
+                cur_hour_vis = h_vis[i]
+            if i < len(h_uvs) and h_uvs[i] is not None:
+                cur_hour_uv = h_uvs[i]
+            if i < len(h_pops) and h_pops[i] is not None:
+                cur_hour_pop = h_pops[i]
         hcode = int(codes[i] or 0) if i < len(codes) else 0
         tf = num_float(temps[i] if i < len(temps) else 0, 0.0)
         lbl = "现在" if not hourly24 else when.strftime("%H:%M")
@@ -226,19 +350,31 @@ def open_meteo(location):
 
     daily_rows = []
     days = daily.get("time") or []
+    d_pops = daily.get("precipitation_probability_max") or []
+    d_uvs = daily.get("uv_index_max") or []
+    d_winds = daily.get("wind_speed_10m_max") or []
+    d_precips = daily.get("precipitation_sum") or []
     w_lows, w_highs = [], []
     for i, stamp in enumerate(days[:4]):
         dcode = int((daily.get("weather_code") or [0] * len(days))[i] or 0)
         hi_v = num_float((daily.get("temperature_2m_max") or [0])[i], 0.0)
         lo_v = num_float((daily.get("temperature_2m_min") or [0])[i], 0.0)
+        pop_v = int(round(num_float(d_pops[i] if i < len(d_pops) else 0, 0.0)))
+        uv_v = num_float(d_uvs[i] if i < len(d_uvs) else 0, 0.0)
+        wd_v = num_float(d_winds[i] if i < len(d_winds) else 0, 0.0)
         w_highs.append(hi_v)
         w_lows.append(lo_v)
         try:
             day = datetime.fromisoformat(stamp).date()
         except ValueError:
             day = None
+        wday = f"周{'一二三四五六日'[day.weekday()]}" if day else ""
+        day_cn = "今天" if i == 0 else ("明天" if i == 1 else ("后天" if i == 2 else wday))
+        date_md = f"{day.month:02d}/{day.day:02d}" if day else ""
         daily_rows.append({
-            "day": "今天" if i == 0 else (f"周{'一二三四五六日'[day.weekday()]}" if day else ""),
+            "day": "今天" if i == 0 else wday,
+            "day_cn": day_cn,
+            "date_md": date_md,
             "icon": ICONS.get(dcode, "·"),
             "hi": f"{round(hi_v)}°",
             "lo": f"{round(lo_v)}°",
@@ -246,11 +382,40 @@ def open_meteo(location):
             "lo_n": round(lo_v, 1),
             "kind": wmo_kind(dcode),
             "desc": DESCRIPTIONS.get(dcode, "未知"),
+            "pop": f"{pop_v}%",
+            "pop_n": pop_v,
+            "uv": number(uv_v),
+            "wind": f"{round(wd_v)} km/h",
         })
+
     wind_spd = num_float(current.get("wind_speed_10m"), 5.0)
     wind_deg = num_float(current.get("wind_direction_10m"), 90.0)
-    sunrise_m = parse_hm_mins((daily.get("sunrise") or [None])[0], 360)
-    sunset_m = parse_hm_mins((daily.get("sunset") or [None])[0], 1140)
+    wind_gust = num_float(current.get("wind_gusts_10m"), wind_spd)
+    pressure = current.get("surface_pressure")
+    cloud = current.get("cloud_cover")
+    dew = current.get("dew_point_2m")
+    precip_today = num_float(d_precips[0] if d_precips else current.get("precipitation"), 0.0)
+    pop_today = int(round(num_float(d_pops[0] if d_pops else cur_hour_pop, 0.0)))
+    uv_max_today = num_float(d_uvs[0] if d_uvs else 0.0, 0.0)
+    uv_val = num_float(cur_hour_uv, 0.0) if (cur_hour_uv is not None and num_float(cur_hour_uv, 0.0) > 0.2) else uv_max_today
+    uv_txt = f"{round(uv_val)} · {uv_label_cn(uv_val)}" if uv_val >= 0 else "--"
+
+    sunrise_iso = (daily.get("sunrise") or [None])[0]
+    sunset_iso = (daily.get("sunset") or [None])[0]
+    sunrise_m = parse_hm_mins(sunrise_iso, 360)
+    sunset_m = parse_hm_mins(sunset_iso, 1140)
+    daylight_s = (daily.get("daylight_duration") or [None])[0]
+
+    aqi_raw = aq.get("us_aqi")
+    pm25_raw = aq.get("pm2_5")
+    if aqi_raw is not None:
+        aqi_i = int(round(num_float(aqi_raw, 0)))
+        aqi_txt = f"{aqi_label_cn(aqi_i)} · {aqi_i}"
+    else:
+        aqi_i = -1
+        aqi_txt = "--"
+    pm25_txt = f"PM2.5 {round(num_float(pm25_raw, 0))}" if pm25_raw is not None else "--"
+
     return {
         "schema": SCHEMA_VERSION,
         "configured": True,
@@ -267,8 +432,25 @@ def open_meteo(location):
         "wind": number(wind_spd) + " km/h",
         "wind_n": round(wind_spd, 1),
         "wind_dir": 1 if (wind_deg % 360.0) < 180.0 else -1,
+        "wind_cn": f"{wind_dir_cn(wind_deg)} {wind_scale_cn(wind_spd)}",
+        "wind_gust": f"{round(wind_gust)} km/h",
+        "pressure": f"{number(pressure)} hPa" if pressure is not None else "--",
+        "cloud": f"{number(cloud)}%" if cloud is not None else "--",
+        "dew": f"{number(dew)}°" if dew is not None else "--",
+        "vis": fmt_vis(cur_hour_vis) if cur_hour_vis is not None else "--",
+        "uv": number(uv_val),
+        "uv_txt": uv_txt,
+        "pop": f"{pop_today}%",
+        "pop_n": pop_today,
+        "precip": f"{precip_today:.1f} mm" if precip_today > 0 else "0 mm",
+        "aqi": aqi_i,
+        "aqi_txt": aqi_txt,
+        "pm25_txt": pm25_txt,
         "sunrise": sunrise_m,
         "sunset": sunset_m,
+        "sunrise_txt": fmt_hm(sunrise_iso, "06:00"),
+        "sunset_txt": fmt_hm(sunset_iso, "18:00"),
+        "daylight_txt": fmt_duration_cn(daylight_s) if daylight_s is not None else "--",
         "utc_offset": int(data.get("utc_offset_seconds") or 0),
         "updated": now.strftime("%H:%M"),
         "error": "",
@@ -343,8 +525,11 @@ def wttr(city):
         lo_v = num_float(d.get("mintempC"), 0.0)
         w_highs.append(hi_v)
         w_lows.append(lo_v)
+        day_cn = "今天" if i == 0 else ("明天" if i == 1 else ("后天" if i == 2 else date[-5:]))
         daily_rows.append({
             "day": "今天" if i == 0 else date[-5:],
+            "day_cn": day_cn,
+            "date_md": date[-5:].replace("-", "/") if len(date) >= 5 else "",
             "icon": "☂" if dk == 4 else "☀",
             "hi": f"{round(hi_v)}°",
             "lo": f"{round(lo_v)}°",
@@ -352,8 +537,14 @@ def wttr(city):
             "lo_n": round(lo_v, 1),
             "kind": dk,
             "desc": "有雨" if dk == 4 else "晴",
+            "pop": "0%",
+            "pop_n": 0,
+            "uv": number(d.get("uvIndex")),
+            "wind": "--",
         })
     wind_spd = num_float(current.get("windspeedKmph"), 5.0)
+    wind_deg = num_float(current.get("winddirDegree"), 90.0)
+    uv_val = num_float(current.get("uvIndex"), 0.0)
     return {
         "schema": SCHEMA_VERSION,
         "configured": True,
@@ -369,9 +560,26 @@ def wttr(city):
         "humidity": number(current.get("humidity")) + "%",
         "wind": number(wind_spd) + " km/h",
         "wind_n": round(wind_spd, 1),
-        "wind_dir": 1,
+        "wind_dir": 1 if (wind_deg % 360.0) < 180.0 else -1,
+        "wind_cn": f"{wind_dir_cn(wind_deg)} {wind_scale_cn(wind_spd)}",
+        "wind_gust": "--",
+        "pressure": f"{number(current.get('pressure'))} hPa",
+        "cloud": f"{number(current.get('cloudcover'))}%",
+        "dew": "--",
+        "vis": f"{number(current.get('visibility'))} km",
+        "uv": number(uv_val),
+        "uv_txt": f"{round(uv_val)} · {uv_label_cn(uv_val)}",
+        "pop": "0%",
+        "pop_n": 0,
+        "precip": f"{num_float(current.get('precipMM'), 0.0):.1f} mm",
+        "aqi": -1,
+        "aqi_txt": "--",
+        "pm25_txt": "--",
         "sunrise": 360,
         "sunset": 1140,
+        "sunrise_txt": "06:00",
+        "sunset_txt": "18:00",
+        "daylight_txt": "12时00分",
         "utc_offset": 0,
         "updated": datetime.now().strftime("%H:%M"),
         "error": "",
@@ -388,6 +596,7 @@ def wttr(city):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--city", default="")
+    parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
     city = args.city.strip() or configured_city()
     if not city:
@@ -399,7 +608,7 @@ def main():
         return
 
     cached = read_json(WEATHER_CACHE)
-    if isinstance(cached, dict) and cached.get("city_query") == city and cached.get("schema") == SCHEMA_VERSION:
+    if (not args.refresh) and isinstance(cached, dict) and cached.get("city_query") == city and cached.get("schema") == SCHEMA_VERSION:
         if time.time() - cached.get("ts", 0) < 600 and cached.get("ready"):
             cached.pop("city_query", None)
             cached.pop("ts", None)

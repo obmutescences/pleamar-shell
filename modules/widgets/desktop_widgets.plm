@@ -1,0 +1,51 @@
+part DesktopWidgets {
+    //  Single stationary full-screen Wayland `bottom`-layer host for all desktop
+    //  widgets (Countdown, Weather, and any future cards).
+    //  Keeping `margin: 0` on a stationary surface eliminates the Wayland
+    //  layer-shell margin feedback loop completely, so every widget tracks the
+    //  pointer 1:1 in exact screen pixels with uniform sensitivity across the
+    //  entire monitor.  Outside active widget zones, clicks pass straight through
+    //  via Pleamar's zone-driven input region; when all widgets are toggled off,
+    //  `open: false` releases the surface (0 GPU/VRAM).
+
+    prop desk_cd_p = 0 ~sp_calm
+    follow desk_cd_p = if(desk_cd_on, 1, 0)
+
+    prop desk_cd_cmp = 0 ~sp_calm
+    follow desk_cd_cmp = if(desk_cd_compact, 1, 0)
+
+    prop desk_cd_prog_s = 0 ~sp_calm
+    follow desk_cd_prog_s = clamp(desk_cd_prog, 0, 1)
+
+    prop desk_cd_dg = 0 ~quick
+    follow desk_cd_dg = if(desk_cd_drag, 1, 0)
+
+    prop desk_wx_p = 0 ~sp_calm
+    follow desk_wx_p = if(desk_wx_on, 1, 0)
+
+    prop desk_wx_cmp = 0 ~sp_calm
+    follow desk_wx_cmp = if(desk_wx_compact, 1, 0)
+
+    prop desk_wx_dg = 0 ~quick
+    follow desk_wx_dg = if(desk_wx_drag, 1, 0)
+
+    prop desk_wx_sun_s = 0.5 ~sp_calm
+    follow desk_wx_sun_s = clamp(wx_sun, 0, 1)
+
+    surface desktop_widgets {
+        size: full, full
+        anchor: top_left
+        margin: 0
+        level: bottom
+        reserve: -1
+        keyboard: none
+        open: (desk_cd_ready and (desk_cd_on or desk_cd_p > 0.01)) or (desk_wx_ready and (desk_wx_on or desk_wx_p > 0.01))
+        rate: 120, 10 while quiet and not desk_cd_drag and not desk_wx_drag
+
+        let dw_scr_w = max(desktop_widgets.width, 1280)
+        let dw_scr_h = max(desktop_widgets.height, 720)
+
+        include "desktop_countdown.plm"
+        include "desktop_weather.plm"
+    }
+}

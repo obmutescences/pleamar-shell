@@ -300,9 +300,9 @@ part CenterPanel {
             }
 
             body {
-                color: if(glass_on, #ffffff, #1b2630)
+                color: #ffffff
                 glass: if(glass_on, 100%, 0%)
-                opacity: if(glass_on, 46% + 14% * kc.hi, 78% + 14% * kc.hi)
+                opacity: if(glass_on, 46% + 14% * kc.hi, 12% + 12% * kc.hi)
                 lens: glass_on and glass_bend
                 frost: 0.06
                 tint: 0.06 + 0.05 * kc.hi
@@ -315,13 +315,13 @@ part CenterPanel {
                 highlight: 1.75 + 0.40 * kc.hi
                 ripple: glass_ripple * 0.65
                 rim: 66% + 26% * kc.hi
-                border: 0.95 + 0.35 * kc.hi, mix(#ffffff58, accent, 0.35 + 0.50 * kc.hi)
+                border: if(glass_on, 0.95 + 0.35 * kc.hi, 0.8 + 0.3 * kc.hi), if(glass_on, mix(#ffffff58, accent, 0.35 + 0.50 * kc.hi), mix(#ffffff34, accent, 0.25 + 0.45 * kc.hi))
                 shine: if(glass_shine, pointer.x, bx - 10), if(glass_shine, pointer.y, by - 14)
                 shadow: 0, 5, 13, 30% + 12% * kc.ho
                 box { at: bx, by; size: 28, 28; corner: 9 }
             }
 
-            box { at: bx, by - 0.6; size: 20, 20; corner: 5.5; color: #09131a; opacity: 16% + 6% * kc.hi }
+            box { at: bx, by - 0.6; size: 20, 20; corner: 5.5; color: if(glass_on, #09131a, #000000); opacity: 16% + 6% * kc.hi }
             box { at: bx, by - 0.6; size: 20, 20; corner: 5.5; stroke: 0.6; color: #ffffff; opacity: 24% + 22% * kc.hi }
             box { at: bx, by - 10.6; size: 12, 1.4; corner: 0.7; color: #ffffff; opacity: 40% + 24% * kc.tw + 20% * kc.ho }
             box { at: bx, by + 10.4; size: 10 + 5 * kc.hi, 2; corner: 1; color: accent; opacity: 72% + 28% * kc.hi }
@@ -365,9 +365,9 @@ part CenterPanel {
             scale: 1 + 0.06 * km.ho + 0.14 * km_hit
 
             body {
-                color: if(glass_on, #ffffff, #1b2630)
+                color: #ffffff
                 glass: if(glass_on, 100%, 0%)
-                opacity: if(glass_on, 36% + 14% * km.hi, 68% + 16% * km.hi)
+                opacity: if(glass_on, 36% + 14% * km.hi, 10% + 10% * km.hi)
                 lens: glass_on and glass_bend
                 frost: 0.08
                 tint: 0.05 + 0.05 * km.hi
@@ -379,7 +379,7 @@ part CenterPanel {
                 mirror: 1.35 + 0.25 * km.hi
                 highlight: 1.45 + 0.35 * km.hi
                 rim: 54% + 26% * km.hi
-                border: 0.85 + 0.3 * km.hi, mix(#ffffff38, accent, 0.25 + 0.55 * km.hi)
+                border: if(glass_on, 0.85 + 0.3 * km.hi, 0.8 + 0.25 * km.hi), if(glass_on, mix(#ffffff38, accent, 0.25 + 0.55 * km.hi), mix(#ffffff2c, accent, 0.25 + 0.45 * km.hi))
                 shine: if(glass_shine, pointer.x, cx - 8), if(glass_shine, pointer.y, cy - 10)
                 shadow: 0, 3, 9, 24% + 12% * km.ho
                 box { at: cx, cy; size: w, 19; corner: 6.5 }
@@ -403,7 +403,7 @@ part CenterPanel {
             let chosen = open > 0 and sel == r.index
             let cy = if(r.has_sub, 16, 24)
             box { from: 0, 2; size: 268, 46; corner: 12; color: #ffffff; opacity: if(chosen, 12%, 3% + 6% * tray_hit.hover) }
-            box { from: 0, 2; size: 268, 46; corner: 12; stroke: 1; color: #ffffff; opacity: if(chosen, 38%, 8% + 18% * tray_hit.hover) }
+            box { from: 0, 2; size: 268, 46; corner: 12; stroke: 0.9; color: #ffffff; opacity: if(chosen, 38%, 8% + 18% * tray_hit.hover) }
             box { from: 2, 12; size: 3, 26; corner: 1.5; color: if(mod(r.index, 2) == 0, ct.primary, ct.secondary); show: chosen }
             box { from: 10, 12; size: 28, 28; corner: 8; color: #ffffff; opacity: 7%; show: not r.has_icon }
             box { from: 10, 12; size: 28, 28; corner: 8; stroke: 0.8; color: #ffffff; opacity: 18%; show: not r.has_icon }
@@ -839,7 +839,7 @@ part CenterPanel {
         group {
             show: center_tab == 1
             let sys.vh = 518
-            let sys.ch = 1044
+            let sys.ch = 1490
             let sys.max_s = max(1, sys.ch - sys.vh)
             let sys.sc = clamp(ct_sys_sc, 0, sys.max_s)
             let sys.off = floor(sys.sc + 0.5)
@@ -1216,38 +1216,71 @@ part CenterPanel {
                     text "Write throughput" { at: 574, 882; anchor: left center; size: 11; color: faint; family: "Space Grotesk" }
                     text sys_dw_speed { at: 1058, 882; anchor: right center; size: 22; weight: 700; color: ct.secondary; family: "Space Grotesk" }
 
-                    //  ── BUSIEST PROGRAMS (`y = 956..1180`, sortable CPU/MEM headers) ──
-                    GlassCard(36, 956, 1040, 224, 18)
-                    text "BUSIEST PROGRAMS" { at: 54, 980; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
+                    //  ── BUSIEST PROGRAMS · TOP 10 (`y = 956..1284`, sortable CPU/MEM headers) ──
+                    GlassCard(36, 956, 1040, 328, 18)
+                    text "BUSIEST PROGRAMS · TOP 10" { at: 54, 980; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
 
                     //  Clickable Crystal-Glass Sort Headers
-                    GlassPrism(616, 968, 84, 24, 12, ct_sort_cpu.hover, if(sys_proc_sort == 0, 1, 0))
-                    text if(sys_proc_sort == 0, "CPU ▾", "CPU") { at: 658, 980; anchor: center; size: 10; weight: 700; color: if(sys_proc_sort == 0, ct.primary, faint); family: "Space Grotesk" }
-                    zone box ct_sort_cpu { from: 616, 968; size: 84, 24; corner: 12; cursor: pointer; active: 980 - sys.off > 152 and 980 - sys.off < 670; label: "Sort programs by CPU" }
+                    GlassPrism(564, 968, 84, 24, 12, ct_sort_cpu.hover, if(sys_proc_sort == 0, 1, 0))
+                    text if(sys_proc_sort == 0, "CPU ▾", "CPU") { at: 606, 980; anchor: center; size: 10; weight: 700; color: if(sys_proc_sort == 0, ct.primary, faint); family: "Space Grotesk" }
+                    zone box ct_sort_cpu { from: 564, 968; size: 84, 24; corner: 12; cursor: pointer; active: 980 - sys.off > 152 and 980 - sys.off < 670; label: "Sort programs by CPU" }
                     on scroll ct_sort_cpu { ct_sys_sc_to = clamp(ct_sys_sc_to - wheel * 54, 0, sys.max_s) }
                     on press ct_sort_cpu { emit ui_sound; sys_proc_sort = 0 }
 
-                    GlassPrism(966, 968, 92, 24, 12, ct_sort_mem.hover, if(sys_proc_sort == 1, 1, 0))
-                    text if(sys_proc_sort == 1, "MEMORY ▾", "MEMORY") { at: 1012, 980; anchor: center; size: 10; weight: 700; color: if(sys_proc_sort == 1, ct.secondary, faint); family: "Space Grotesk" }
-                    zone box ct_sort_mem { from: 966, 968; size: 92, 24; corner: 12; cursor: pointer; active: 980 - sys.off > 152 and 980 - sys.off < 670; label: "Sort programs by Memory" }
+                    GlassPrism(962, 968, 92, 24, 12, ct_sort_mem.hover, if(sys_proc_sort == 1, 1, 0))
+                    text if(sys_proc_sort == 1, "MEMORY ▾", "MEMORY") { at: 1008, 980; anchor: center; size: 10; weight: 700; color: if(sys_proc_sort == 1, ct.secondary, faint); family: "Space Grotesk" }
+                    zone box ct_sort_mem { from: 962, 968; size: 92, 24; corner: 12; cursor: pointer; active: 980 - sys.off > 152 and 980 - sys.off < 670; label: "Sort programs by Memory" }
                     on scroll ct_sort_mem { ct_sys_sc_to = clamp(ct_sys_sc_to - wheel * 54, 0, sys.max_s) }
                     on press ct_sort_mem { emit ui_sound; sys_proc_sort = 1 }
 
-                    repeat p in 0..6 {
+                    repeat p in 0..10 {
                         let py = 1006 + p * 26
                         group {
                             show: p < sys_procs.count
                             box { from: 54, py; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
-                            text sys_procs.$p.name { at: 66, py + 11; anchor: left center; size: 11.5; weight: 600; color: ink; width: 278; lines: 1; family: "Space Grotesk" }
-                            box { from: 356, py + 8.5; size: 280, 5; corner: 2.5; color: ink; opacity: 8% }
-                            box { from: 356, py + 8.5; size: 280 * clamp(sys_procs.$p.cpu, 0, 1), 5; corner: 2.5; color: mix(ct.primary, alert, clamp((sys_procs.$p.cpu - 0.75) / 0.25, 0, 1)); opacity: 84% }
-                            text sys_procs.$p.cpu_txt { at: 700, py + 11; anchor: right center; size: 10; weight: 700; color: ink; family: "Space Grotesk" }
-                            box { from: 726, py + 8.5; size: 260, 5; corner: 2.5; color: ink; opacity: 8% }
-                            box { from: 726, py + 8.5; size: 260 * clamp(sys_procs.$p.mem, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 64% }
-                            text sys_procs.$p.mem_txt { at: 1052, py + 11; anchor: right center; size: 10; color: faint; family: "Space Grotesk" }
+                            text sys_procs.$p.name { at: 66, py + 11; anchor: left center; size: 11.5; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
+                            box { from: 340, py + 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
+                            box { from: 340, py + 8.5; size: 244 * clamp(sys_procs.$p.cpu, 0, 1), 5; corner: 2.5; color: mix(ct.primary, alert, clamp((sys_procs.$p.cpu - 0.75) / 0.25, 0, 1)); opacity: 84% }
+                            text sys_procs.$p.cpu_txt { at: 648, py + 11; anchor: right center; size: 10; weight: 700; color: ink; family: "Space Grotesk" }
+                            box { from: 672, py + 8.5; size: 212, 5; corner: 2.5; color: ink; opacity: 8% }
+                            box { from: 672, py + 8.5; size: 212 * clamp(sys_procs.$p.mem, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 64% }
+                            text sys_procs.$p.mem_txt { at: 952, py + 11; anchor: right center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+                            text sys_procs.$p.mem_mb  { at: 1050, py + 11; anchor: right center; size: 10; color: faint; family: "Space Grotesk" }
                         }
                     }
                     text "Waiting for programs…" { at: 54, 1020; anchor: left center; size: 11; color: faint; show: sys_procs.count < 1; family: "Space Grotesk" }
+
+                    //  ── NETWORK TRAFFIC · TOP 10 (`y = 1298..1626`, sortable DOWNLOAD/UPLOAD headers) ──
+                    GlassCard(36, 1298, 1040, 328, 18)
+                    text "NETWORK TRAFFIC · TOP 10" { at: 54, 1322; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+
+                    GlassPrism(584, 1310, 114, 24, 12, ct_sort_rx.hover, if(sys_net_sort == 0, 1, 0))
+                    text if(sys_net_sort == 0, "DOWNLOAD ▾", "DOWNLOAD") { at: 641, 1322; anchor: center; size: 10; weight: 700; color: if(sys_net_sort == 0, ct.primary, faint); family: "Space Grotesk" }
+                    zone box ct_sort_rx { from: 584, 1310; size: 114, 24; corner: 12; cursor: pointer; active: 1322 - sys.off > 152 and 1322 - sys.off < 670; label: "Sort network by download" }
+                    on scroll ct_sort_rx { ct_sys_sc_to = clamp(ct_sys_sc_to - wheel * 54, 0, sys.max_s) }
+                    on press ct_sort_rx { emit ui_sound; sys_net_sort = 0 }
+
+                    GlassPrism(952, 1310, 102, 24, 12, ct_sort_tx.hover, if(sys_net_sort == 1, 1, 0))
+                    text if(sys_net_sort == 1, "UPLOAD ▾", "UPLOAD") { at: 1003, 1322; anchor: center; size: 10; weight: 700; color: if(sys_net_sort == 1, ct.secondary, faint); family: "Space Grotesk" }
+                    zone box ct_sort_tx { from: 952, 1310; size: 102, 24; corner: 12; cursor: pointer; active: 1322 - sys.off > 152 and 1322 - sys.off < 670; label: "Sort network by upload" }
+                    on scroll ct_sort_tx { ct_sys_sc_to = clamp(ct_sys_sc_to - wheel * 54, 0, sys.max_s) }
+                    on press ct_sort_tx { emit ui_sound; sys_net_sort = 1 }
+
+                    repeat n in 0..10 {
+                        let ny = 1348 + n * 26
+                        group {
+                            show: n < sys_net_procs.count
+                            box { from: 54, ny; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
+                            text sys_net_procs.$n.name { at: 66, ny + 11; anchor: left center; size: 11.5; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
+                            box { from: 340, ny + 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
+                            box { from: 340, ny + 8.5; size: 244 * clamp(sys_net_procs.$n.rx, 0, 1), 5; corner: 2.5; color: ct.primary; opacity: 84%; show: sys_net_procs.$n.rx_active }
+                            text sys_net_procs.$n.rx_txt { at: 698, ny + 11; anchor: right center; size: 10; weight: 700; color: if(sys_net_procs.$n.rx_active, ct.primary, faint); family: "Space Grotesk" }
+                            box { from: 720, ny + 8.5; size: 222, 5; corner: 2.5; color: ink; opacity: 8% }
+                            box { from: 720, ny + 8.5; size: 222 * clamp(sys_net_procs.$n.tx, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 74%; show: sys_net_procs.$n.tx_active }
+                            text sys_net_procs.$n.tx_txt { at: 1050, ny + 11; anchor: right center; size: 10; weight: 700; color: if(sys_net_procs.$n.tx_active, ct.secondary, faint); family: "Space Grotesk" }
+                        }
+                    }
+                    text "No active network connections." { at: 54, 1362; anchor: left center; size: 11; color: faint; show: sys_net_procs.count < 1; family: "Space Grotesk" }
                 }
 
                 //  Soft shadow fade + bobbing crystal-glass More pill
@@ -1552,8 +1585,8 @@ part CenterPanel {
                         let row_col = if(audio_apps.$a.muted, alert, app_col)
                         group {
                             show: a < audio_apps_count
-                            box { from: 484, ry; size: 580, 56; corner: 12; color: #09121a; opacity: 24% + 8% * ct_app_sl.$a.hover }
-                            box { from: 484, ry; size: 580, 56; corner: 12; stroke: 0.9; color: #ffffff; opacity: if(audio_apps.$a.active, 20%, 10%) + 14% * ct_app_sl.$a.hover }
+                            box { from: 484, ry; size: 580, 56; corner: 12; color: if(glass_on, #09121a, #ffffff); opacity: if(glass_on, 24% + 8% * ct_app_sl.$a.hover, 4% + 6% * ct_app_sl.$a.hover) }
+                            box { from: 484, ry; size: 580, 56; corner: 12; stroke: 0.85; color: #ffffff; opacity: if(audio_apps.$a.active, 20%, 10%) + 14% * ct_app_sl.$a.hover }
                             ellipse { at: 500, ry + 28; radius: 3.5; color: if(audio_apps.$a.muted, alert, if(audio_apps.$a.active, app_col, faint)); opacity: if(audio_apps.$a.active or audio_apps.$a.muted, 92%, 45%) }
                             text audio_apps.$a.name  { at: 514, ry + 19; anchor: left center; size: 12; weight: 700; color: if(audio_apps.$a.muted, faint, ink); width: 154; lines: 1; family: "Space Grotesk" }
                             text audio_apps.$a.media { at: 514, ry + 37; anchor: left center; size: 9.5; color: faint; width: 154; lines: 1; family: "Space Grotesk" }

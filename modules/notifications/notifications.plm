@@ -53,7 +53,7 @@ part Notifications {
         }
         body {
             show: not docked and not glass_frost_auto
-            color: panel_bg
+            color: panel
             glass: if(glass_on, 1% * glass_mix, 0%)
             opacity: 1% * max(glass_tint, 86)
             tint: glass_color_tint / 100
@@ -76,7 +76,7 @@ part Notifications {
         }
         body {
             show: not docked and glass_frost_auto
-            color: panel_bg
+            color: panel
             glass: if(glass_on, 1% * glass_mix, 0%)
             opacity: 1% * max(glass_tint, 86)
             tint: glass_color_tint / 100
@@ -194,7 +194,7 @@ part Notifications {
         zone box nt_toast_hit { from: 0, 0; size: nt.w, 112; active: nt_has and nt_drift; label: "Dismiss notification" }
         on press nt_toast_hit { emit nt_close }
 
-        PanelPop(toast_fx, nt_p, nt.w, 112) {
+        PanelPop(0, nt_p, nt.w, 112) {
             clip inset 0 box { from: 0, 0; size: 294, 112; corner: 17 }
             group {
                 scale: 0.7

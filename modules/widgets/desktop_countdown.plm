@@ -1,0 +1,227 @@
+part DesktopCountdown {
+    //  Desktop countdown card rendered inside the stationary `desktop_widgets`
+    //  bottom-layer surface for exact 1:1 pixel pointer dragging.
+
+    let dc_p = clamp(desk_cd_p, 0, 1)
+    let dc_c = clamp(desk_cd_cmp, 0, 1)
+    let dc_cw = 340
+    let dc_ch = mix(330, 180, dc_c)
+    let dc_r = 18
+    let dc_ox = if(desk_cd_x < 0, max(12, dw_scr_w - dc_cw - 24), clamp(desk_cd_x, 8, max(8, dw_scr_w - dc_cw - 8)))
+    let dc_oy = if(desk_cd_y < 0, max(notch_clock_h + 20, 64), clamp(desk_cd_y, 8, max(8, dw_scr_h - dc_ch - 8)))
+    let dc_prog = clamp(desk_cd_prog_s, 0.03, 1)
+
+    //  Follow NotchFrame's exact panel colour & smoke/tint formula.
+    let dc_smoke_bg = mix(tint, #000000, glass_smoke * 0.65)
+    let dc_frame_color = mix(dc_smoke_bg, primary,
+        if(notch_tint_on, clamp(notch_tint_depth / 100, 0, 1), 0))
+    let dc_border_w = max(1.5 * glass_border / 100, 1.5 * desk_cd_dg)
+    let dc_border_col = mix(ink, primary, desk_cd_dg)
+
+    //  Interactive zones: grip expands to full surface during active drag so
+    //  fast pointer motion never leaves the zone or loses 1:1 capture.
+    zone box dc_grip {
+        from: if(desk_cd_drag, 0, dc_ox), if(desk_cd_drag, 0, dc_oy)
+        size: if(desk_cd_drag, dw_scr_w, dc_cw), if(desk_cd_drag, dw_scr_h, dc_ch)
+        corner: if(desk_cd_drag, 0, dc_r)
+        cursor: pointer
+        active: desk_cd_ready and desk_cd_on and not desk_wx_drag
+        label: "Drag desktop countdown"
+    }
+    on press dc_grip while not dc_mode_btn.hover and not dc_cal_btn.hover {
+        desk_cd_ox = dc_ox
+        desk_cd_oy = dc_oy
+        desk_cd_drag = true
+        desk_top_widget = 1
+    }
+    on drag dc_grip while desk_cd_drag {
+        desk_cd_x = clamp(desk_cd_ox + drag.dx, 8, max(8, dw_scr_w - dc_cw - 8))
+        desk_cd_y = clamp(desk_cd_oy + drag.dy, 8, max(8, dw_scr_h - dc_ch - 8))
+    }
+    on release dc_grip while desk_cd_drag {
+        desk_cd_drag = false
+        emit desk_cd_save
+    }
+    on press right dc_grip { }
+
+    zone box dc_mode_btn { at: dc_ox + 294, dc_oy + 21; size: 24, 24; corner: 12; cursor: pointer; active: desk_cd_ready and desk_cd_on and not desk_cd_drag and not desk_wx_drag; label: "Toggle compact countdown" }
+    on press dc_mode_btn { emit ui_sound; toggle desk_cd_compact }
+    on press right dc_mode_btn { }
+
+    zone box dc_cal_btn { at: dc_ox + 322, dc_oy + 21; size: 24, 24; corner: 12; cursor: pointer; active: desk_cd_ready and desk_cd_on and not desk_cd_drag and not desk_wx_drag; label: "Open calendar" }
+    on press dc_cal_btn { emit ui_sound; emit ipc_open_center(5) }
+    on press right dc_cal_btn { }
+
+    group {
+        show: desk_cd_ready and (desk_cd_on or desk_cd_p > 0.01)
+        z: if(desk_cd_drag or desk_top_widget == 1, 2, 1)
+        opacity: dc_p
+        scale: 0.95 + 0.05 * dc_p
+        pivot: dc_ox + dc_cw / 2, dc_oy + dc_ch / 2
+        let dc_hot = clamp(max(dc_grip.hover, max(dc_mode_btn.hover, dc_cal_btn.hover)), 0, 1)
+
+        //  ── Outer Card: follows NotchFrame's panel colour, opacity & glass material ─
+        body {
+            show: not glass_frost_auto
+            color: dc_frame_color
+            glass: if(glass_on, 1% * glass_mix, 0%)
+            opacity: 1% * glass_tint
+            tint: glass_color_tint / 100
+            lens: false
+            frost: glass_frost / 100
+            refraction: glass_refr
+            dispersion: glass_disp
+            dome: glass_dome
+            milk: glass_milk
+            smoke: glass_smoke
+            vivid: glass_vivid
+            mirror: glass_mirror
+            highlight: glass_highlight
+            ripple: glass_ripple
+            border: dc_border_w, dc_border_col
+            rim: 1% * glass_edge
+            shine: if(glass_shine, pointer.x, dc_ox + 100), if(glass_shine, pointer.y, dc_oy + 32)
+            shadow: 0, 2 + 4 * desk_cd_dg, 12 + 4 * desk_cd_dg, 1% * glass_shadow_amt, glass_shadow
+            box { from: dc_ox, dc_oy; size: dc_cw, dc_ch; corner: dc_r }
+        }
+        body {
+            show: glass_frost_auto
+            color: dc_frame_color
+            glass: if(glass_on, 1% * glass_mix, 0%)
+            opacity: 1% * glass_tint
+            tint: glass_color_tint / 100
+            lens: false
+            frost: auto
+            refraction: glass_refr
+            dispersion: glass_disp
+            dome: glass_dome
+            milk: glass_milk
+            smoke: glass_smoke
+            vivid: glass_vivid
+            mirror: glass_mirror
+            highlight: glass_highlight
+            ripple: glass_ripple
+            border: dc_border_w, dc_border_col
+            rim: 1% * glass_edge
+            shine: if(glass_shine, pointer.x, dc_ox + 100), if(glass_shine, pointer.y, dc_oy + 32)
+            shadow: 0, 2 + 4 * desk_cd_dg, 12 + 4 * desk_cd_dg, 1% * glass_shadow_amt, glass_shadow
+            box { from: dc_ox, dc_oy; size: dc_cw, dc_ch; corner: dc_r }
+        }
+
+        group {
+            clip inset 0 box { from: dc_ox, dc_oy; size: dc_cw, dc_ch; corner: dc_r }
+
+            //  ── Header Bar (unified flat UI for both glass on and glass off) ─
+            ellipse { at: dc_ox + 18, dc_oy + 21; radius: 3; color: primary; opacity: 100% }
+            text "COUNTDOWN" { at: dc_ox + 30, dc_oy + 21; anchor: left center; size: 10; weight: 700; color: mix(ink, primary, 0.45); letter_move: letter * 1.4, 0; family: "Space Grotesk" }
+
+            //  Subtle drag grip dots in top center (appear on hover/drag).
+            repeat gx in 0..3 {
+                repeat gy in 0..2 {
+                    ellipse { at: dc_ox + 164 + gx * 5, dc_oy + 19 + gy * 4.5; radius: 1.1; color: mix(faint, primary, desk_cd_dg); opacity: 42% * dc_hot + 58% * desk_cd_dg }
+                }
+            }
+
+            //  Compact / Full toggle icon button (flat borderless icon).
+            ellipse { at: dc_ox + 294, dc_oy + 21; radius: 11; color: primary; opacity: 14% * dc_mode_btn.hover }
+            path { at: dc_ox + 294, dc_oy + 21; stroke: 1.5; color: mix(mix(ink, faint, 0.45), primary, dc_mode_btn.hover); opacity: 86% + 14% * dc_mode_btn.hover; move -3.5, if(desk_cd_compact, -1.5, 1.5); line 0, if(desk_cd_compact, 2, -2); line 3.5, if(desk_cd_compact, -1.5, 1.5) }
+
+            //  Open full Calendar icon button (flat borderless icon).
+            ellipse { at: dc_ox + 322, dc_oy + 21; radius: 11; color: secondary; opacity: 14% * dc_cal_btn.hover }
+            box { at: dc_ox + 322, dc_oy + 22; size: 10, 8.5; corner: 2; stroke: 1.25; color: mix(mix(ink, faint, 0.45), secondary, dc_cal_btn.hover); opacity: 86% + 14% * dc_cal_btn.hover }
+            line { from: dc_ox + 317.5, dc_oy + 20.5; to: dc_ox + 326.5, dc_oy + 20.5; width: 1.1; color: mix(mix(ink, faint, 0.45), secondary, dc_cal_btn.hover); opacity: 86% + 14% * dc_cal_btn.hover }
+            line { from: dc_ox + 319.8, dc_oy + 16.5; to: dc_ox + 319.8, dc_oy + 18.3; width: 1.2; color: mix(mix(ink, faint, 0.45), secondary, dc_cal_btn.hover); opacity: 86% + 14% * dc_cal_btn.hover }
+            line { from: dc_ox + 324.2, dc_oy + 16.5; to: dc_ox + 324.2, dc_oy + 18.3; width: 1.2; color: mix(mix(ink, faint, 0.45), secondary, dc_cal_btn.hover); opacity: 86% + 14% * dc_cal_btn.hover }
+
+            //  Crisp header divider.
+            box { from: dc_ox + 18, dc_oy + 37; size: 304, 1; color: #ffffff; opacity: 10% }
+
+            //  ── Hero Countdown Section (open flat plane, zero nested card box) ─
+            box { from: dc_ox + 18, dc_oy + 52; size: 2.5, 72; corner: 1.25; color: primary; opacity: if(desk_cd_has, 96%, 28%) }
+
+            //  Hero content (when anniversaries exist).
+            group {
+                show: desk_cd_has
+
+                //  Calendar type label (e.g. 农历十月三十 / 公历).
+                text desk_cd_badge { at: dc_ox + 30, dc_oy + 58; anchor: left center; size: 10.5; weight: 700; color: secondary; family: "Noto Sans CJK SC" }
+
+                //  Hero title + date line.
+                text desk_cd_title { at: dc_ox + 30, dc_oy + 90; anchor: left center; size: 22; weight: 700; color: ink; width: 174; lines: 1; family: "Noto Sans CJK SC" }
+                text desk_cd_date  { at: dc_ox + 30, dc_oy + 116; anchor: left center; size: 11.5; weight: 500; color: mix(ink, faint, 0.72); width: 176; lines: 1; family: "Noto Sans CJK SC" }
+
+                //  Flat single-stroke radial countdown ring + numeral on the right.
+                ellipse { at: dc_ox + 270, dc_oy + 88; radius: 37; stroke: 3; color: ink; opacity: 14% }
+                arc { at: dc_ox + 270, dc_oy + 88; radius: 37; width: 3; span: 360deg * dc_prog; rotate: 180deg * dc_prog; color: primary; opacity: 100% }
+
+                text desk_cd_num {
+                    at: dc_ox + 270, dc_oy + 81
+                    anchor: center
+                    size: if(desk_cd_days >= 100, 22, 28)
+                    weight: 700
+                    color: primary
+                    family: "Space Grotesk"
+                    show: desk_cd_days > 0
+                }
+                text "天" { at: dc_ox + 270, dc_oy + 103; anchor: center; size: 10; weight: 700; color: secondary; opacity: 100%; show: desk_cd_days > 0; family: "Noto Sans CJK SC" }
+                text "今天" {
+                    at: dc_ox + 270, dc_oy + 88
+                    anchor: center
+                    size: 18
+                    weight: 700
+                    color: secondary
+                    family: "Noto Sans CJK SC"
+                    show: desk_cd_days == 0
+                }
+
+                //  Proximity progress bar + status line at bottom of hero section.
+                text desk_cd_status { at: dc_ox + 18, dc_oy + 140; anchor: left center; size: 10.5; weight: 600; color: if(desk_cd_days <= 7, secondary, mix(ink, faint, 0.7)); width: 304; lines: 1; family: "Noto Sans CJK SC" }
+                box { from: dc_ox + 18, dc_oy + 153; size: 304, 2; corner: 1; color: ink; opacity: 14% }
+                body {
+                    gradient: dc_ox + 18, dc_oy + 153 to dc_ox + 322, dc_oy + 153, primary, secondary
+                    box { from: dc_ox + 18, dc_oy + 153; size: max(6, 304 * dc_prog), 2; corner: 1 }
+                }
+            }
+
+            //  Empty state when no anniversaries are configured.
+            group {
+                show: not desk_cd_has
+                text "暂无纪念日倒计时" { at: dc_ox + 170, dc_oy + 90; anchor: center; size: 15; weight: 700; color: ink; family: "Noto Sans CJK SC" }
+                text "可在 ~/.config/pleamar-shell/anniversaries.json 添加" { at: dc_ox + 170, dc_oy + 116; anchor: center; size: 10.5; color: faint; family: "Noto Sans CJK SC" }
+            }
+
+            //  ── Upcoming Anniversaries List (Full style only, borderless flat rows) ─
+            group {
+                show: dc_c < 0.96
+                opacity: clamp(1 - dc_c * 1.35, 0, 1)
+
+                text "UPCOMING" { at: dc_ox + 18, dc_oy + 181; anchor: left center; size: 9.5; weight: 700; color: mix(ink, secondary, 0.45); letter_move: letter * 1.4, 0; family: "Space Grotesk" }
+                text desk_cd_count_txt { at: dc_ox + 322, dc_oy + 181; anchor: right center; size: 10; weight: 600; color: mix(ink, faint, 0.55); family: "Noto Sans CJK SC" }
+
+                repeat r in 0..3 {
+                    let ry = dc_oy + 198 + r * 39
+                    group {
+                        show: r < desk_cd_list.count
+                        let r_col = if(desk_cd_list.$r.days <= 30, primary, if(desk_cd_list.$r.days <= 90, secondary, faint))
+                        box { show: r > 0; from: dc_ox + 18, ry - 3; size: 304, 1; color: #ffffff; opacity: 8% }
+                        box { from: dc_ox + 18, ry + 8; size: 2, 18; corner: 1; color: r_col; opacity: 95% }
+
+                        text desk_cd_list.$r.title { at: dc_ox + 30, ry + 12; anchor: left center; size: 12.5; weight: 600; color: ink; width: 202; lines: 1; family: "Noto Sans CJK SC" }
+                        text desk_cd_list.$r.sub   { at: dc_ox + 30, ry + 25; anchor: left center; size: 9.5; color: mix(ink, faint, 0.72); width: 212; lines: 1; family: "Noto Sans CJK SC" }
+
+                        text desk_cd_list.$r.days_txt { at: dc_ox + 322, ry + 17; anchor: right center; size: 12; weight: 700; color: if(desk_cd_list.$r.days <= 30, primary, if(desk_cd_list.$r.days <= 90, secondary, ink)); family: "Noto Sans CJK SC" }
+                    }
+                }
+
+                text "暂无更多即将到来的纪念日" {
+                    at: dc_ox + 170, dc_oy + 258
+                    anchor: center
+                    size: 11.5
+                    color: faint
+                    show: desk_cd_has and desk_cd_list.count < 1
+                    family: "Noto Sans CJK SC"
+                }
+            }
+        }
+    }
+}

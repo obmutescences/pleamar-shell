@@ -3,6 +3,7 @@
 -- only reports facts and models.
 local M = {}
 local center = require("lib/center")
+local todo = require("lib/todo")
 
 local function truthy(v)
     return v == true or v == 1
@@ -99,8 +100,6 @@ function M.start(layout)
             azure = "#58c8ff", tint = "#0c1a1e", panel = "#0a171b",
             deep = "#050c0f",
         },
-        panel_bg_role = 0,
-        panel_bg_tint = 0,
         glass_on = true,
         glass_mix = 100,
         glass_bend = true,
@@ -117,7 +116,6 @@ function M.start(layout)
         glass_mirror = 1,
         glass_highlight = 1,
         glass_ripple = 1,
-        glass_light = 0,
         glass_border = 0,
         panel_gradient = 0,
         panel_gradient_strength = 55,
@@ -149,16 +147,25 @@ function M.start(layout)
         music_frame_blend = 100,
         music_frame_cols = 12,
         notch_clock_h = 56,
-        notch_clock_w = 168,
         bar_show_date = true,
         bar_show_lunar = true,
         bar_show_weekday = true,
         bar_show_secs = true,
         bar_show_cpu = true,
         bar_show_mem = true,
+        bar_show_gpu = true,
         bar_show_net = true,
         bar_show_countdown = true,
-        bar_order = { "cpu", "mem", "net", "clock", "date", "countdown" },
+        bar_show_todo = true,
+        desk_cd_on = true,
+        desk_cd_compact = false,
+        desk_cd_x = -1,
+        desk_cd_y = -1,
+        desk_wx_on = true,
+        desk_wx_compact = false,
+        desk_wx_x = -1,
+        desk_wx_y = -1,
+        bar_order = { "cpu", "mem", "gpu", "net", "clock", "date", "countdown", "todo" },
         bar_font_size = 18,
         bar_num_style = 1,
         bar_num_weight = 105,
@@ -174,8 +181,6 @@ function M.start(layout)
         lock_pal = 1,
         idle_lock_seconds = 0,
         idle_off_seconds = 0,
-        anim_toast = 0,
-        anim_center = 0,
         drawer_motion = 100,
         drawer_neck = 100,
         drawer_pop = 100,
@@ -245,14 +250,16 @@ function M.start(layout)
         return h .. (h == 1 and " hour" or " hours") .. (m % 60 > 0 and (" " .. (m % 60) .. " min") or "")
     end
 
-    local BAR_ORDER_DEFAULT = { "cpu", "mem", "net", "clock", "date", "countdown" }
+    local BAR_ORDER_DEFAULT = { "cpu", "mem", "gpu", "net", "clock", "date", "countdown", "todo" }
     local BAR_ORDER_META = {
         cpu = { fact = "bar_ord_cpu", label = "CPU" },
         mem = { fact = "bar_ord_mem", label = "内存" },
+        gpu = { fact = "bar_ord_gpu", label = "GPU" },
         net = { fact = "bar_ord_net", label = "网速" },
         clock = { fact = "bar_ord_clock", label = "时间" },
         date = { fact = "bar_ord_date", label = "日期" },
         countdown = { fact = "bar_ord_cd", label = "倒计时" },
+        todo = { fact = "bar_ord_todo", label = "待办" },
     }
     local function normalize_bar_order(list)
         local out, seen = {}, {}
@@ -275,12 +282,14 @@ function M.start(layout)
     local function bar_slot_enabled(k)
         if k == "cpu" then return truthy(fact.bar_show_cpu) end
         if k == "mem" then return truthy(fact.bar_show_mem) end
+        if k == "gpu" then return truthy(fact.bar_show_gpu) end
         if k == "net" then return truthy(fact.bar_show_net) end
         if k == "clock" then return true end
         if k == "date" then
             return truthy(fact.bar_show_date) or truthy(fact.bar_show_lunar) or truthy(fact.bar_show_weekday)
         end
         if k == "countdown" then return truthy(fact.bar_show_countdown) end
+        if k == "todo" then return truthy(fact.bar_show_todo) end
         return false
     end
     local function sync_bar_order()
@@ -317,8 +326,6 @@ function M.start(layout)
             set_palette(saved.palette)
             write_palette(saved.palette)
         end
-        cfg.panel_bg_role = math.floor(clamp(number(saved.panel_bg_role, cfg.panel_bg_role), 0, 1))
-        cfg.panel_bg_tint = clamp(number(saved.panel_bg_tint, cfg.panel_bg_tint), 0, 100)
         if type(saved.glass_on) == "boolean" then cfg.glass_on = saved.glass_on end
         cfg.glass_mix = math.floor(clamp(number(saved.glass_mix, cfg.glass_mix), 0, 100))
         if type(saved.glass_bend) == "boolean" then cfg.glass_bend = saved.glass_bend end
@@ -335,7 +342,6 @@ function M.start(layout)
         cfg.glass_mirror = clamp(number(saved.glass_mirror, cfg.glass_mirror), 0, 2)
         cfg.glass_highlight = clamp(number(saved.glass_highlight, cfg.glass_highlight), 0, 2)
         cfg.glass_ripple = clamp(number(saved.glass_ripple, cfg.glass_ripple), 0, 1)
-        cfg.glass_light = clamp(number(saved.glass_light, cfg.glass_light), 0, 1)
         cfg.glass_border = clamp(number(saved.glass_border, cfg.glass_border), 0, 100)
         cfg.panel_gradient = math.floor(clamp(number(saved.panel_gradient, cfg.panel_gradient), 0, 2))
         cfg.panel_gradient_strength = clamp(number(saved.panel_gradient_strength, cfg.panel_gradient_strength), 0, 100)
@@ -366,18 +372,28 @@ function M.start(layout)
         cfg.music_frame_hgt = math.floor(clamp(number(saved.music_frame_hgt, cfg.music_frame_hgt), 10, 120))
         cfg.music_frame_blend = math.floor(clamp(number(saved.music_frame_blend, cfg.music_frame_blend), 0, 100))
         cfg.music_frame_cols = math.floor(clamp(number(saved.music_frame_cols, cfg.music_frame_cols), 6, 48))
-        cfg.notch_clock_h = math.floor(clamp(number(saved.notch_clock_h, cfg.notch_clock_h), 10, 96))
-        cfg.notch_clock_w = math.floor(clamp(number(saved.notch_clock_w, cfg.notch_clock_w), 120, 480))
+        cfg.notch_clock_h = math.floor(clamp(number(saved.notch_clock_h, cfg.notch_clock_h), 22, 96))
         if type(saved.bar_show_date) == "boolean" then cfg.bar_show_date = saved.bar_show_date end
         if type(saved.bar_show_lunar) == "boolean" then cfg.bar_show_lunar = saved.bar_show_lunar end
         if type(saved.bar_show_weekday) == "boolean" then cfg.bar_show_weekday = saved.bar_show_weekday end
         if type(saved.bar_show_secs) == "boolean" then cfg.bar_show_secs = saved.bar_show_secs end
         if type(saved.bar_show_cpu) == "boolean" then cfg.bar_show_cpu = saved.bar_show_cpu end
         if type(saved.bar_show_mem) == "boolean" then cfg.bar_show_mem = saved.bar_show_mem end
+        if type(saved.bar_show_gpu) == "boolean" then cfg.bar_show_gpu = saved.bar_show_gpu end
         if type(saved.bar_show_net) == "boolean" then cfg.bar_show_net = saved.bar_show_net end
         if type(saved.bar_show_countdown) == "boolean" then cfg.bar_show_countdown = saved.bar_show_countdown end
+        if type(saved.bar_show_todo) == "boolean" then cfg.bar_show_todo = saved.bar_show_todo end
+        if type(saved.desk_cd_on) == "boolean" then cfg.desk_cd_on = saved.desk_cd_on end
+        if type(saved.desk_cd_compact) == "boolean" then cfg.desk_cd_compact = saved.desk_cd_compact end
+        cfg.desk_cd_x = math.floor(clamp(number(saved.desk_cd_x, cfg.desk_cd_x), -1, 16384))
+        cfg.desk_cd_y = math.floor(clamp(number(saved.desk_cd_y, cfg.desk_cd_y), -1, 16384))
+        if type(saved.desk_wx_on) == "boolean" then cfg.desk_wx_on = saved.desk_wx_on end
+        if type(saved.desk_wx_compact) == "boolean" then cfg.desk_wx_compact = saved.desk_wx_compact end
+        cfg.desk_wx_x = math.floor(clamp(number(saved.desk_wx_x, cfg.desk_wx_x), -1, 16384))
+        cfg.desk_wx_y = math.floor(clamp(number(saved.desk_wx_y, cfg.desk_wx_y), -1, 16384))
         if type(saved.bar_order) == "table" then cfg.bar_order = normalize_bar_order(saved.bar_order) end
         cfg.bar_font_size = clamp(number(saved.bar_font_size, cfg.bar_font_size), 12, 26)
+        cfg.notch_clock_h = math.max(cfg.notch_clock_h, math.floor(cfg.bar_font_size + 0.5) + 10)
         cfg.bar_num_style = math.floor(clamp(number(saved.bar_num_style, cfg.bar_num_style), 0, 3))
         cfg.bar_num_weight = math.floor(clamp(number(saved.bar_num_weight, cfg.bar_num_weight), 70, 145))
         cfg.lock_blur = clamp(number(saved.lock_blur, cfg.lock_blur), 0, 120)
@@ -398,8 +414,6 @@ function M.start(layout)
         if off_s == nil then off_s = (tonumber(saved.idle_off_minutes) or 0) * 60 end
         cfg.idle_lock_seconds = math.floor(clamp(lock_s, 0, 7200))
         cfg.idle_off_seconds = math.floor(clamp(off_s, 0, 7200))
-        cfg.anim_toast = math.floor(clamp(number(saved.anim_toast, cfg.anim_toast), 0, 5))
-        cfg.anim_center = math.floor(clamp(number(saved.anim_center, cfg.anim_center), 0, 5))
         cfg.drawer_motion = math.floor(clamp(number(saved.drawer_motion, cfg.drawer_motion), 0, 200))
         cfg.drawer_neck = math.floor(clamp(number(saved.drawer_neck, cfg.drawer_neck), 0, 200))
         cfg.drawer_pop = math.floor(clamp(number(saved.drawer_pop, cfg.drawer_pop), 0, 200))
@@ -435,8 +449,6 @@ function M.start(layout)
         text.wall_next = cfg.wallpaper_auto
             and string.format("Next in %d min", cfg.wallpaper_minutes)
             or "Auto rotation off"
-        fact.panel_bg_role = cfg.panel_bg_role
-        fact.panel_bg_tint = cfg.panel_bg_tint
         fact.glass_on = cfg.glass_on
         fact.glass_mix = cfg.glass_mix
         fact.glass_bend = cfg.glass_bend
@@ -453,7 +465,6 @@ function M.start(layout)
         fact.glass_mirror = cfg.glass_mirror
         fact.glass_highlight = cfg.glass_highlight
         fact.glass_ripple = cfg.glass_ripple
-        fact.glass_light = cfg.glass_light
         fact.glass_border = cfg.glass_border
         fact.panel_gradient = cfg.panel_gradient
         fact.panel_gradient_strength = cfg.panel_gradient_strength
@@ -485,15 +496,24 @@ function M.start(layout)
         fact.music_frame_blend = cfg.music_frame_blend
         fact.music_frame_cols = cfg.music_frame_cols
         fact.notch_clock_h = cfg.notch_clock_h
-        fact.notch_clock_w = cfg.notch_clock_w
         fact.bar_show_date = cfg.bar_show_date
         fact.bar_show_lunar = cfg.bar_show_lunar
         fact.bar_show_weekday = cfg.bar_show_weekday
         fact.bar_show_secs = cfg.bar_show_secs
         fact.bar_show_cpu = cfg.bar_show_cpu
         fact.bar_show_mem = cfg.bar_show_mem
+        fact.bar_show_gpu = cfg.bar_show_gpu
         fact.bar_show_net = cfg.bar_show_net
         fact.bar_show_countdown = cfg.bar_show_countdown
+        fact.bar_show_todo = cfg.bar_show_todo
+        fact.desk_cd_on = cfg.desk_cd_on
+        fact.desk_cd_compact = cfg.desk_cd_compact
+        fact.desk_cd_x = cfg.desk_cd_x
+        fact.desk_cd_y = cfg.desk_cd_y
+        fact.desk_wx_on = cfg.desk_wx_on
+        fact.desk_wx_compact = cfg.desk_wx_compact
+        fact.desk_wx_x = cfg.desk_wx_x
+        fact.desk_wx_y = cfg.desk_wx_y
         fact.bar_font_size = cfg.bar_font_size
         fact.bar_num_style = cfg.bar_num_style
         fact.bar_num_weight = cfg.bar_num_weight
@@ -516,8 +536,6 @@ function M.start(layout)
         fact.idle_off_i = idle_index(cfg.idle_off_seconds)
         text.idle_lock_t = idle_words(cfg.idle_lock_seconds)
         text.idle_off_t = idle_words(cfg.idle_off_seconds)
-        fact.anim_toast = cfg.anim_toast
-        fact.anim_center = cfg.anim_center
         fact.drawer_motion = cfg.drawer_motion
         fact.drawer_neck = cfg.drawer_neck
         fact.drawer_pop = cfg.drawer_pop
@@ -550,8 +568,6 @@ function M.start(layout)
             nt_dnd = truthy(fact.nt_dnd),
             nt_secs = number(fact.nt_secs, 6),
             palette = cfg.palette,
-            panel_bg_role = number(fact.panel_bg_role, 0),
-            panel_bg_tint = number(fact.panel_bg_tint, 0),
             glass_on = truthy(fact.glass_on),
             glass_mix = number(fact.glass_mix, 100),
             glass_bend = truthy(fact.glass_bend),
@@ -568,7 +584,6 @@ function M.start(layout)
             glass_mirror = number(fact.glass_mirror, 1),
             glass_highlight = number(fact.glass_highlight, 1),
             glass_ripple = number(fact.glass_ripple, 1),
-            glass_light = number(fact.glass_light, 0),
             glass_border = number(fact.glass_border, 0),
             panel_gradient = number(fact.panel_gradient, 0),
             panel_gradient_strength = number(fact.panel_gradient_strength, 55),
@@ -600,15 +615,24 @@ function M.start(layout)
             music_frame_blend = number(fact.music_frame_blend, 100),
             music_frame_cols = number(fact.music_frame_cols, 12),
             notch_clock_h = number(fact.notch_clock_h, 56),
-            notch_clock_w = number(fact.notch_clock_w, 168),
             bar_show_date = truthy(fact.bar_show_date),
             bar_show_lunar = truthy(fact.bar_show_lunar),
             bar_show_weekday = truthy(fact.bar_show_weekday),
             bar_show_secs = truthy(fact.bar_show_secs),
             bar_show_cpu = truthy(fact.bar_show_cpu),
             bar_show_mem = truthy(fact.bar_show_mem),
+            bar_show_gpu = truthy(fact.bar_show_gpu),
             bar_show_net = truthy(fact.bar_show_net),
             bar_show_countdown = truthy(fact.bar_show_countdown),
+            bar_show_todo = truthy(fact.bar_show_todo),
+            desk_cd_on = truthy(fact.desk_cd_on),
+            desk_cd_compact = truthy(fact.desk_cd_compact),
+            desk_cd_x = math.floor(number(fact.desk_cd_x, -1)),
+            desk_cd_y = math.floor(number(fact.desk_cd_y, -1)),
+            desk_wx_on = truthy(fact.desk_wx_on),
+            desk_wx_compact = truthy(fact.desk_wx_compact),
+            desk_wx_x = math.floor(number(fact.desk_wx_x, -1)),
+            desk_wx_y = math.floor(number(fact.desk_wx_y, -1)),
             bar_order = normalize_bar_order(cfg.bar_order),
             bar_font_size = number(fact.bar_font_size, 18),
             bar_num_style = math.floor(clamp(number(fact.bar_num_style, 1), 0, 3)),
@@ -625,8 +649,6 @@ function M.start(layout)
             lock_pal = number(fact.lock_pal, 1),
             idle_lock_seconds = number(fact.idle_lock_seconds, 0),
             idle_off_seconds = number(fact.idle_off_seconds, 0),
-            anim_toast = number(fact.anim_toast, 0),
-            anim_center = number(fact.anim_center, 0),
             drawer_motion = number(fact.drawer_motion, 100),
             drawer_neck = number(fact.drawer_neck, 100),
             drawer_pop = number(fact.drawer_pop, 100),
@@ -673,50 +695,19 @@ function M.start(layout)
         end
     end
 
-    --  ── notification motion ────────────────────────────────────────────
-    --  A notification surface chooses its pose once and keeps it for the
-    --  whole move.  Six settings: 0 fade, 1 spin, 2 unfold, 3 drop,
-    --  4 aperture, 5 random.  Drawers and search do not animate.
-    local ANIM_KINDS = { "toast", "center" }
-    local function current_fx(kind)
-        return math.floor(clamp(number(fact[kind .. "_fx"], 0), 0, 4))
-    end
-    local function choose_fx(kind)
-        local conf = math.floor(clamp(number(fact["anim_" .. kind], 0), 0, 5))
-        if conf >= 5 then
-            return (current_fx(kind) + 1 + math.floor(math.random() * 4)) % 5
-        end
-        return conf
-    end
-    local function set_fx(kind)
-        fact[kind .. "_fx"] = choose_fx(kind)
-    end
-    local function sync_fx()
-        for _, kind in ipairs(ANIM_KINDS) do set_fx(kind) end
-    end
-    local function open_value(kind)
-        if kind == "toast" then return fact.nt_has end
-        return fact.nt_center
-    end
-    local function config_changed(kind)
-        --  Changing a fixed effect while its panel is open would jump the
-        --  current pose; it takes effect on the next opening instead.
-        if not truthy(open_value(kind)) then set_fx(kind) end
-        save()
-    end
-
     apply(cfg)
-    sync_fx()
     pcall(run, "sh", { "-c", READ }, function(out, code)
         if code == 0 and out and out ~= "" then
             local ok, saved = pcall(json.decode, out)
             if ok and type(saved) == "table" then
                 apply(saved)
-                sync_fx()
             else
                 log("config.json could not be parsed; using defaults")
             end
         end
+        fact.desk_cd_ready = true
+        fact.desk_wx_ready = true
+        if truthy(fact.desk_wx_on) then center.refresh_weather(false) end
         save()
     end)
 
@@ -1166,7 +1157,6 @@ function M.start(layout)
         if nt_now then table.insert(nt_queue, 1, n) return end
         nt_cancel_timer()
         nt_now = n
-        set_fx("toast")
         fact.nt_has = true
         fact.nt_timed = false
         fact.nt_left = 1
@@ -1246,11 +1236,24 @@ function M.start(layout)
     recompute_quiet = function()
         local wave_wanted = truthy(fact.music_frame_on)
         local playing = wave_wanted and truthy(fact.music_on)
-        local open = truthy(fact.panel_open) or truthy(fact.launch_open) or truthy(fact.center_open) or truthy(fact.nt_has)
+        local open = truthy(fact.panel_open) or truthy(fact.launch_open) or truthy(fact.center_open) or truthy(fact.nt_center) or truthy(fact.todo_open) or truthy(fact.nt_has)
         local q = (not playing) and (not open)
         if truthy(fact.quiet) ~= q then fact.quiet = q end
     end
     recompute_quiet()
+
+    local todo_ctrl = todo.start({
+        on_open = function()
+            fact.panel_open = false
+            fact.launch_open = false
+            fact.nt_center = false
+            if truthy(fact.center_open) then center.close() end
+        end,
+        on_state = function()
+            recompute_quiet()
+        end,
+        play_sound = play_panel_sound,
+    })
 
     --  A bar that appears under the pointer can receive the tail of a click
     --  meant for the window beneath it.  The scene takes its own presses only
@@ -1671,16 +1674,21 @@ function M.start(layout)
     end
     local COMMANDS = {
         { "Settings: Wallpaper", "open", open_page(4), "background picture image colors palette" },
-        { "Settings: Glass", "open", open_page(1), "blur transparency frosted glass look" },
-        { "Settings: Theme", "open", open_page(10), "theme material preset water caustic ripple droplet rain liquid gradient light border smoke vivid" },
-        { "Settings: Bar", "open", open_page(2), "notch height width date lunar weekday seconds sound panel" },
-        { "Settings: Frame music", "open", open_page(0), "wave water amplitude sensitivity columns" },
+        { "Settings: Glass", "open", open_page(1), "blur transparency frosted glass look material preset border smoke vivid mirror highlight ripple notch tint" },
+        { "Settings: Theme", "open", open_page(10), "theme palette slider fill water caustic ripple droplet rain liquid gradient backdrop" },
+        { "Settings: Bar", "open", open_page(2), "notch height font number style date lunar weekday seconds widget order cpu mem gpu net countdown todo desktop 桌面 倒计时 待办 sound" },
+        { "Todo: open", "open", function() todo_ctrl.open() end, "todo task checklist 待办 清单 任务" },
+        { "Settings: Frame music", "open", open_page(0), "spectrum music cava edge sensitivity columns blend" },
         { "Settings: Font", "open", open_page(3), "typeface text" },
         { "Settings: Motion", "open", open_page(6), "drawer animation wave neck pop bounce" },
         { "Settings: Notifications", "open", open_page(5), "toast dnd sound countdown position" },
         { "Settings: Lock screen", "open", open_page(7), "lock password blur clock date mask" },
         { "Settings: Idle", "open", open_page(8), "idle lock screen off timeout seconds swayidle" },
         { "Settings: Weather", "open", open_page(9), "weather city forecast open-meteo" },
+        { "Settings: Widgets · Countdown", "open", open_page(11), "desktop widget countdown anniversary 桌面 组件 倒计时" },
+        { "Settings: Widgets · Weather", "open", open_page(12), "desktop widget weather forecast 桌面 组件 天气" },
+        { "Desktop countdown: toggle", "action", function() fact.desk_cd_on = not truthy(fact.desk_cd_on); save() end, "desktop widget countdown anniversary 桌面 倒计时" },
+        { "Desktop weather: toggle", "action", function() fact.desk_wx_on = not truthy(fact.desk_wx_on); if truthy(fact.desk_wx_on) then center.refresh_weather(false) end; save() end, "desktop widget weather forecast 桌面 天气" },
         { "Panel sound: toggle", "action", function() fact.snd_on = not truthy(fact.snd_on) end, "click audio mute" },
         { "Frame music: toggle", "action", function() fact.music_frame_on = not truthy(fact.music_frame_on) end, "notch frame audio" },
         { "Wallpaper: next", "action", function() next_wallpaper() end, "background picture next rotate" },
@@ -1937,8 +1945,6 @@ function M.start(layout)
     end)
 
     --  ── facts and events ────────────────────────────────────────────────
-    on("fact:panel_bg_role", function() save() end)
-    on("fact:panel_bg_tint", function() save() end)
     on("fact:glass_on", function() save() end)
     on("fact:glass_mix", function() save() end)
     on("fact:glass_bend", function() save() end)
@@ -1955,7 +1961,6 @@ function M.start(layout)
     on("fact:glass_mirror", function() save() end)
     on("fact:glass_highlight", function() save() end)
     on("fact:glass_ripple", function() save() end)
-    on("fact:glass_light", function() save() end)
     on("fact:glass_border", function() save() end)
     on("fact:panel_gradient", function() save() end)
     on("fact:panel_gradient_strength", function() save() end)
@@ -1978,11 +1983,11 @@ function M.start(layout)
     --  Material presets: one event sets the shared glass values.  The sliders
     --  remain authoritative afterwards; this is only a starting point.
     local GLASS_PRESETS = {
-        { frost = 1.00, frost_auto = false, mix = 100, color_tint = 22, shadow = 24, refr = 1.00, disp = 1.00, dome = 0.00, milk = 0.00, smoke = 0.00, vivid = 1.18, mirror = 1.00, highlight = 1.00, ripple = 1.00, tint = 58, edge = 34, light = 0.00, border = 0 },
-        { frost = 0.00, frost_auto = false, mix = 100, color_tint = 10, shadow = 20, refr = 1.60, disp = 1.80, dome = 0.00, milk = 0.00, smoke = 0.00, vivid = 1.20, mirror = 1.20, highlight = 1.10, ripple = 1.00, tint = 30, edge = 55, light = 0.20, border = 20 },
-        { frost = 0.40, frost_auto = false, mix = 100, color_tint = 32, shadow = 34, refr = 1.00, disp = 1.10, dome = 0.00, milk = 0.00, smoke = 0.75, vivid = 1.10, mirror = 0.80, highlight = 0.80, ripple = 1.00, tint = 55, edge = 30, light = 0.00, border = 0 },
-        { frost = 0.70, frost_auto = false, mix = 100, color_tint = 24, shadow = 18, refr = 1.00, disp = 1.00, dome = 0.00, milk = 0.80, smoke = 0.00, vivid = 1.00, mirror = 0.80, highlight = 0.80, ripple = 1.00, tint = 25, edge = 35, light = 0.25, border = 0 },
-        { frost = 0.35, frost_auto = true,  mix = 100, color_tint = 16, shadow = 28, refr = 1.30, disp = 1.50, dome = 0.00, milk = 0.10, smoke = 0.20, vivid = 1.25, mirror = 1.80, highlight = 1.60, ripple = 1.00, tint = 35, edge = 60, light = 0.30, border = 30 },
+        { frost = 1.00, frost_auto = false, mix = 100, color_tint = 22, shadow = 24, refr = 1.00, disp = 1.00, dome = 0.00, milk = 0.00, smoke = 0.00, vivid = 1.18, mirror = 1.00, highlight = 1.00, ripple = 1.00, tint = 58, edge = 34, border = 0 },
+        { frost = 0.00, frost_auto = false, mix = 100, color_tint = 10, shadow = 20, refr = 1.60, disp = 1.80, dome = 0.00, milk = 0.00, smoke = 0.00, vivid = 1.20, mirror = 1.20, highlight = 1.10, ripple = 1.00, tint = 30, edge = 55, border = 20 },
+        { frost = 0.40, frost_auto = false, mix = 100, color_tint = 32, shadow = 34, refr = 1.00, disp = 1.10, dome = 0.00, milk = 0.00, smoke = 0.75, vivid = 1.10, mirror = 0.80, highlight = 0.80, ripple = 1.00, tint = 55, edge = 30, border = 0 },
+        { frost = 0.70, frost_auto = false, mix = 100, color_tint = 24, shadow = 18, refr = 1.00, disp = 1.00, dome = 0.00, milk = 0.80, smoke = 0.00, vivid = 1.00, mirror = 0.80, highlight = 0.80, ripple = 1.00, tint = 25, edge = 35, border = 0 },
+        { frost = 0.35, frost_auto = true,  mix = 100, color_tint = 16, shadow = 28, refr = 1.30, disp = 1.50, dome = 0.00, milk = 0.10, smoke = 0.20, vivid = 1.25, mirror = 1.80, highlight = 1.60, ripple = 1.00, tint = 35, edge = 60, border = 30 },
     }
     on("glass_preset", function(v)
         local i = math.floor(clamp(number(v, 0), 0, #GLASS_PRESETS - 1))
@@ -2004,7 +2009,6 @@ function M.start(layout)
         fact.glass_ripple = p.ripple
         fact.glass_tint = p.tint
         fact.glass_edge = p.edge
-        fact.glass_light = p.light
         fact.glass_border = p.border
         save()
     end)
@@ -2025,8 +2029,13 @@ function M.start(layout)
     on("fact:music_frame_blend",  function() save() end)
     on("fact:music_frame_cols",   function() save() end)
     on("fact:notch_clock_h",      function() save() end)
-    on("fact:notch_clock_w",      function() save() end)
-    on("fact:bar_font_size",      function() save() end)
+    on("fact:bar_font_size",      function()
+        local min_h = math.floor(clamp(number(fact.bar_font_size, 18), 12, 26) + 0.5) + 10
+        if number(fact.notch_clock_h, 56) < min_h then
+            fact.notch_clock_h = min_h
+        end
+        save()
+    end)
     on("fact:bar_num_style",      function() save() end)
     on("fact:bar_num_weight",     function() save() end)
     on("fact:bar_show_date",      function() center.refresh_bar_date(); sync_bar_order(); save() end)
@@ -2035,8 +2044,18 @@ function M.start(layout)
     on("fact:bar_show_secs",      function() save() end)
     on("fact:bar_show_cpu",       function() center.refresh_sys(); sync_bar_order(); save() end)
     on("fact:bar_show_mem",       function() center.refresh_sys(); sync_bar_order(); save() end)
+    on("fact:bar_show_gpu",       function() center.refresh_sys(); sync_bar_order(); save() end)
     on("fact:bar_show_net",       function() center.refresh_sys(); sync_bar_order(); save() end)
     on("fact:bar_show_countdown", function() center.refresh_bar_date(); sync_bar_order(); save() end)
+    on("fact:bar_show_todo",      function() sync_bar_order(); save() end)
+    on("fact:desk_cd_on",         function() save() end)
+    on("fact:desk_cd_compact",    function() save() end)
+    on("desk_cd_save",            function() save() end)
+    on("desk_cd_reset",           function() fact.desk_cd_x = -1; fact.desk_cd_y = -1; save() end)
+    on("fact:desk_wx_on",         function() if truthy(fact.desk_wx_on) then center.refresh_weather(false) end; save() end)
+    on("fact:desk_wx_compact",    function() save() end)
+    on("desk_wx_save",            function() save() end)
+    on("desk_wx_reset",           function() fact.desk_wx_x = -1; fact.desk_wx_y = -1; save() end)
     on("bar_order_move", function(code)
         code = math.floor(number(code, -1) + 0.5)
         local slot = math.floor(code / 2) + 1
@@ -2080,6 +2099,7 @@ function M.start(layout)
     end)
     on("fact:panel_open", function()
         if truthy(fact.panel_open) then
+            fact.todo_open = false
             if truthy(fact.center_open) then center.close() end
         end
         recompute_quiet()
@@ -2089,6 +2109,7 @@ function M.start(layout)
     end)
     on("fact:launch_open", function()
         if truthy(fact.launch_open) then
+            fact.todo_open = false
             text.query = ""
             search_now()
             if truthy(fact.center_open) then center.close() end
@@ -2098,20 +2119,12 @@ function M.start(layout)
     on("launch_close", function()
         fact.launch_open = false
     end)
-    on("fact:anim_toast", function() config_changed("toast") end)
-    on("fact:anim_center", function() config_changed("center") end)
     on("fact:drawer_motion", function() save() end)
     on("fact:drawer_neck", function() save() end)
     on("fact:drawer_pop", function() save() end)
     on("fact:frame_wave_on", function() save() end)
     on("fact:frame_wave_strength", function() save() end)
     on("fact:frame_wave_speed", function() save() end)
-    on("anim_set", function(packed)
-        local v = math.floor(number(packed, 0))
-        local kind = ANIM_KINDS[math.floor(v / 6) + 1]
-        if not kind then return end
-        fact["anim_" .. kind] = v % 6
-    end)
 
     on("text:font_query", function() refresh_fonts() end)
     on("weather_apply", function()
@@ -2179,20 +2192,21 @@ function M.start(layout)
     end)
     on("fact:nt_center", function()
         if truthy(fact.nt_center) then
-            set_fx("center")
             fact.nt_unread = 0
             nt_save_hist()
-            fact.panel_open, fact.launch_open = false, false
+            fact.panel_open, fact.launch_open, fact.todo_open = false, false, false
             if truthy(fact.center_open) then center.close() end
         end
+        recompute_quiet()
     end)
     on("nt_center_toggle", function()
         fact.nt_center = not truthy(fact.nt_center)
         if truthy(fact.nt_center) then
-            fact.panel_open, fact.launch_open = false, false
+            fact.panel_open, fact.launch_open, fact.todo_open = false, false, false
             nt_save_hist()
             fact.nt_unread = 0
         end
+        recompute_quiet()
     end)
     on("nt_center_close", function() fact.nt_center = false end)
     on("nt_history_act", function(i)
@@ -2401,7 +2415,7 @@ function M.start(layout)
         center.close()
         if page ~= nil and tostring(page) ~= "" then
             local p = math.floor(number(page, 0))
-            if p >= 0 and p <= 10 then fact.settings_page = p end
+            if p >= 0 and p <= 12 then fact.settings_page = p end
         end
         fact.launch_open = false
         fact.nt_center = false
@@ -2437,7 +2451,6 @@ function M.start(layout)
         center.close()
         fact.panel_open = false
         fact.launch_open = false
-        if not truthy(fact.nt_center) then set_fx("center") end
         fact.nt_center = true
         fact.nt_unread = 0
     end)

@@ -11,17 +11,21 @@ part NotchFrame {
     measure nf_dot_m
     measure nf_cpu_m
     measure nf_mem_m
+    measure nf_gpu_m
     measure nf_rx_m
     measure nf_tx_m
     measure nf_cd_t_m
     measure nf_cd_d_m
+    measure nf_todo_m
     let nf_m_cpu = bar_show_cpu
     let nf_m_mem = bar_show_mem
+    let nf_m_gpu = bar_show_gpu
     let nf_m_net = bar_show_net
     let nf_m_clk = true
     let nf_m_date = bar_date_any
     let nf_m_cd = bar_show_countdown and bar_has_cd
-    let nf_extra_any = nf_m_cpu or nf_m_mem or nf_m_net or nf_m_cd
+    let nf_m_todo = bar_show_todo
+    let nf_extra_any = nf_m_cpu or nf_m_mem or nf_m_gpu or nf_m_net or nf_m_cd or nf_m_todo
     let nf_stacked = (not nf_extra_any) and bar_date_any and notch_clock_h >= 52
     let nf_inline = not nf_stacked
     let nf_fs = clamp(bar_font_size, 12, 26)
@@ -46,23 +50,29 @@ part NotchFrame {
     let nf_ring_w = clamp(nf_fs * 0.21, 2.8, 4.4) * nf_g_wt
     let nf_w_cpu = if(nf_m_cpu, nf_ring_r * 2 + nf_ring_w + 5 + max(nf_cpu_m.width, nf_sub_fs * 2.2), 0)
     let nf_w_mem = if(nf_m_mem, nf_ring_r * 2 + nf_ring_w + 5 + max(nf_mem_m.width, nf_sub_fs * 2.2), 0)
+    let nf_w_gpu = if(nf_m_gpu, nf_ring_r * 2 + nf_ring_w + 5 + max(nf_gpu_m.width, nf_sub_fs * 2.2), 0)
     let nf_w_net = if(nf_m_net, 12 + max(nf_rx_m.width, nf_sub_fs * 2.3) + 8 + 12 + max(nf_tx_m.width, nf_sub_fs * 2.3), 0)
     let nf_w_clk = nf_clk_w
     let nf_w_date = if(nf_m_date, nf_date_w, 0)
     let nf_w_cd = if(nf_m_cd, nf_cd_t_m.width + 3 + nf_cd_d_m.width + if(nf_glass_on, 10, 0), 0)
+    let nf_w_todo = if(nf_m_todo, 18 + max(nf_todo_m.width, nf_sub_fs * 0.75) + if(nf_glass_on, 12, 4), 0)
     let nf_m_gap = 14
-    let nf_vis_n = if(nf_m_cpu, 1, 0) + if(nf_m_mem, 1, 0) + if(nf_m_net, 1, 0) + 1 + if(nf_m_date, 1, 0) + if(nf_m_cd, 1, 0)
-    let nf_strip_w = nf_w_cpu + nf_w_mem + nf_w_net + nf_w_clk + nf_w_date + nf_w_cd + max(0, nf_vis_n - 1) * nf_m_gap
-    let nf_rel_cpu = if(nf_m_mem and bar_ord_mem < bar_ord_cpu, nf_w_mem + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_cpu, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_cpu, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_cpu, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_cpu, nf_w_cd + nf_m_gap, 0)
-    let nf_rel_mem = if(nf_m_cpu and bar_ord_cpu < bar_ord_mem, nf_w_cpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_mem, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_mem, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_mem, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_mem, nf_w_cd + nf_m_gap, 0)
-    let nf_rel_net = if(nf_m_cpu and bar_ord_cpu < bar_ord_net, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_net, nf_w_mem + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_net, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_net, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_net, nf_w_cd + nf_m_gap, 0)
-    let nf_rel_clk = if(nf_m_cpu and bar_ord_cpu < bar_ord_clock, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_clock, nf_w_mem + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_clock, nf_w_net + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_clock, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_clock, nf_w_cd + nf_m_gap, 0)
-    let nf_rel_date = if(nf_m_cpu and bar_ord_cpu < bar_ord_date, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_date, nf_w_mem + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_date, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_date, nf_w_clk + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_date, nf_w_cd + nf_m_gap, 0)
-    let nf_rel_cd = if(nf_m_cpu and bar_ord_cpu < bar_ord_cd, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_cd, nf_w_mem + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_cd, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_cd, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_cd, nf_w_date + nf_m_gap, 0)
+    let nf_vis_n = if(nf_m_cpu, 1, 0) + if(nf_m_mem, 1, 0) + if(nf_m_gpu, 1, 0) + if(nf_m_net, 1, 0) + 1 + if(nf_m_date, 1, 0) + if(nf_m_cd, 1, 0) + if(nf_m_todo, 1, 0)
+    let nf_strip_w = nf_w_cpu + nf_w_mem + nf_w_gpu + nf_w_net + nf_w_clk + nf_w_date + nf_w_cd + nf_w_todo + max(0, nf_vis_n - 1) * nf_m_gap
+    let nf_rel_cpu = if(nf_m_mem and bar_ord_mem < bar_ord_cpu, nf_w_mem + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_cpu, nf_w_gpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_cpu, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_cpu, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_cpu, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_cpu, nf_w_cd + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_cpu, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_mem = if(nf_m_cpu and bar_ord_cpu < bar_ord_mem, nf_w_cpu + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_mem, nf_w_gpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_mem, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_mem, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_mem, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_mem, nf_w_cd + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_mem, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_gpu = if(nf_m_cpu and bar_ord_cpu < bar_ord_gpu, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_gpu, nf_w_mem + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_gpu, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_gpu, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_gpu, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_gpu, nf_w_cd + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_gpu, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_net = if(nf_m_cpu and bar_ord_cpu < bar_ord_net, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_net, nf_w_mem + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_net, nf_w_gpu + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_net, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_net, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_net, nf_w_cd + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_net, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_clk = if(nf_m_cpu and bar_ord_cpu < bar_ord_clock, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_clock, nf_w_mem + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_clock, nf_w_gpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_clock, nf_w_net + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_clock, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_clock, nf_w_cd + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_clock, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_date = if(nf_m_cpu and bar_ord_cpu < bar_ord_date, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_date, nf_w_mem + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_date, nf_w_gpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_date, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_date, nf_w_clk + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_date, nf_w_cd + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_date, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_cd = if(nf_m_cpu and bar_ord_cpu < bar_ord_cd, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_cd, nf_w_mem + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_cd, nf_w_gpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_cd, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_cd, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_cd, nf_w_date + nf_m_gap, 0) + if(nf_m_todo and bar_ord_todo < bar_ord_cd, nf_w_todo + nf_m_gap, 0)
+    let nf_rel_todo = if(nf_m_cpu and bar_ord_cpu < bar_ord_todo, nf_w_cpu + nf_m_gap, 0) + if(nf_m_mem and bar_ord_mem < bar_ord_todo, nf_w_mem + nf_m_gap, 0) + if(nf_m_gpu and bar_ord_gpu < bar_ord_todo, nf_w_gpu + nf_m_gap, 0) + if(nf_m_net and bar_ord_net < bar_ord_todo, nf_w_net + nf_m_gap, 0) + if(nf_m_clk and bar_ord_clock < bar_ord_todo, nf_w_clk + nf_m_gap, 0) + if(nf_m_date and bar_ord_date < bar_ord_todo, nf_w_date + nf_m_gap, 0) + if(nf_m_cd and bar_ord_cd < bar_ord_todo, nf_w_cd + nf_m_gap, 0)
     prop nf_pos_cpu = 0 ~quick
     follow nf_pos_cpu = nf_rel_cpu
     prop nf_pos_mem = 0 ~quick
     follow nf_pos_mem = nf_rel_mem
+    prop nf_pos_gpu = 0 ~quick
+    follow nf_pos_gpu = nf_rel_gpu
     prop nf_pos_net = 0 ~quick
     follow nf_pos_net = nf_rel_net
     prop nf_pos_clk = 0 ~quick
@@ -71,11 +81,13 @@ part NotchFrame {
     follow nf_pos_date = nf_rel_date
     prop nf_pos_cd = 0 ~quick
     follow nf_pos_cd = nf_rel_cd
+    prop nf_pos_todo = 0 ~quick
+    follow nf_pos_todo = nf_rel_todo
     let nf_need_w = if(nf_stacked,
         max(nf_clk_w, nf_date_w) + 40,
         nf_strip_w + 36)
     prop nf_clock_w = 168 ~quick
-    follow nf_clock_w = max(notch_clock_w, nf_need_w)
+    follow nf_clock_w = max(168, nf_need_w)
     prop nf_beat = 0 ~quick
     follow nf_beat = if(music_frame_on and music_on and not motion.reduced, clamp(bands.0, 0, 1), 0)
     prop nf_bulge_p = 0 ~sp_calm
@@ -84,6 +96,8 @@ part NotchFrame {
     follow nf_cpu_s = sys_cpu
     prop nf_mem_s = 0 ~sp_calm
     follow nf_mem_s = sys_mem
+    prop nf_gpu_s = 0 ~sp_calm
+    follow nf_gpu_s = sys_gpu
     prop nf_rx_s = 0 ~quick
     follow nf_rx_s = bar_rx_act
     prop nf_tx_s = 0 ~quick
@@ -93,10 +107,10 @@ part NotchFrame {
         size: full, full
         anchor: top_left
         reserve: 0
-        level: top, overlay while panel_open or center_open or launch_open or nt_center or (nt_has and not nt_drift)
+        level: top, overlay while panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift)
         open: true
-        rate: 90, 60 while music_frame_on and music_on, 60 while panel_open or center_open or launch_open or nt_center or (nt_has and not nt_drift) or nt_np > 0.01, 15 while quiet
-        keyboard: exclusive while launch_open or center_open or panel_open or nt_center
+        rate: 90, 60 while music_frame_on and music_on, 60 while panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01, 15 while quiet
+        keyboard: exclusive while launch_open or center_open or panel_open or nt_center or todo_open
 
         let nf.w = notch_frame.width
         let nf.h = notch_frame.height
@@ -140,8 +154,10 @@ part NotchFrame {
         let nf.ct_p = clamp(ct_np, 0, 1)
         let nf.launch_p = clamp(la_p, 0, 1)
         let nf.ntc_p = clamp(ntc_p, 0, 1)
+        let nf.td_p = clamp(td_np, 0, 1)
         let nf.search_h = notch_clock_h + 600
         let nf.notify_h = notch_clock_h + 650
+        let nf.todo_h = notch_clock_h + 680
         //  Drawer geometry: the drop is a spring; halfway it narrows into a
         //  bell and opens its corners, and on landing sag/wobble settle it.
         let nf.cp_w = mix(nf.clock_w, 860, nf.cp_p)
@@ -150,6 +166,8 @@ part NotchFrame {
         let nf.ct_h = nf.center_h * nf.ct_p
         let nf.la_w = mix(nf.clock_w, 620, nf.launch_p)
         let nf.la_h = nf.search_h * nf.launch_p
+        let nf.td_w = mix(nf.clock_w, 660, nf.td_p)
+        let nf.td_h = nf.todo_h * nf.td_p
         let nf.motion_k = if(motion.reduced, 0, clamp(drawer_motion / 100, 0, 2))
         let nf.neck_k = if(motion.reduced, 0, clamp(drawer_neck / 100, 0, 2))
         let nf.wave_k = clamp(frame_wave_strength / 100, 0, 2)
@@ -157,23 +175,27 @@ part NotchFrame {
         let nf.cp_bell = 4 * min(1, nf.cp_p) * (1 - min(1, nf.cp_p)) * nf.neck_k
         let nf.ct_bell = 4 * min(1, nf.ct_p) * (1 - min(1, nf.ct_p)) * nf.neck_k
         let nf.la_bell = 4 * min(1, nf.launch_p) * (1 - min(1, nf.launch_p)) * nf.neck_k
+        let nf.td_bell = 4 * min(1, nf.td_p) * (1 - min(1, nf.td_p)) * nf.neck_k
         let nf.cp_wob = clamp(cp_wobble * nf.motion_k, -60, 60)
         let nf.ct_wob = clamp(ct_wobble * nf.motion_k, -60, 60)
         let nf.la_wob = clamp(la_wobble * nf.motion_k, -60, 60)
+        let nf.td_wob = clamp(td_wobble * nf.motion_k, -60, 60)
         let nf.cp_ew = nf.cp_w * (1 + nf.cp_bell * 0.08 * nf.motion_k - 0.07 * nf.cp_bell + 0.005 * nf.cp_wob)
         let nf.cp_eh = nf.cp_h * (1 - nf.cp_bell * 0.04 * nf.motion_k - 0.002 * nf.cp_wob) + max(0, clamp(cp_sag, 0, 30)) * nf.motion_k
         let nf.ct_ew = nf.ct_w * (1 + nf.ct_bell * 0.08 * nf.motion_k - 0.07 * nf.ct_bell + 0.005 * nf.ct_wob)
         let nf.ct_eh = nf.ct_h * (1 - nf.ct_bell * 0.04 * nf.motion_k - 0.002 * nf.ct_wob) + max(0, clamp(ct_sag, 0, 30)) * nf.motion_k
         let nf.la_ew = nf.la_w * (1 + nf.la_bell * 0.08 * nf.motion_k - 0.07 * nf.la_bell + 0.005 * nf.la_wob)
         let nf.la_eh = nf.la_h * (1 - nf.la_bell * 0.04 * nf.motion_k - 0.002 * nf.la_wob) + max(0, clamp(la_sag, 0, 30)) * nf.motion_k
+        let nf.td_ew = nf.td_w * (1 + nf.td_bell * 0.08 * nf.motion_k - 0.07 * nf.td_bell + 0.005 * nf.td_wob)
+        let nf.td_eh = nf.td_h * (1 - nf.td_bell * 0.04 * nf.motion_k - 0.002 * nf.td_wob) + max(0, clamp(td_sag, 0, 30)) * nf.motion_k
         //  The wave bends the frame and the open drawer's rim.  It sleeps
         //  outside music, reduced-motion mode, and the short opening window.
-        let nf.wave_panel_on = if(nf.cp_p > 0.01, 1, if(nf.ct_p > 0.01, 1, if(nf.launch_p > 0.01, 1, 0)))
-        let nf.wave_pw = if(nf.cp_p > 0.01, nf.cp_ew, if(nf.ct_p > 0.01, nf.ct_ew, if(nf.launch_p > 0.01, nf.la_ew, 0)))
-        let nf.wave_ph = if(nf.cp_p > 0.01, nf.cp_eh, if(nf.ct_p > 0.01, nf.ct_eh, if(nf.launch_p > 0.01, nf.la_eh, 0)))
+        let nf.wave_panel_on = if(nf.cp_p > 0.01, 1, if(nf.ct_p > 0.01, 1, if(nf.launch_p > 0.01, 1, if(nf.td_p > 0.01, 1, 0))))
+        let nf.wave_pw = if(nf.cp_p > 0.01, nf.cp_ew, if(nf.ct_p > 0.01, nf.ct_ew, if(nf.launch_p > 0.01, nf.la_ew, if(nf.td_p > 0.01, nf.td_ew, 0))))
+        let nf.wave_ph = if(nf.cp_p > 0.01, nf.cp_eh, if(nf.ct_p > 0.01, nf.ct_eh, if(nf.launch_p > 0.01, nf.la_eh, if(nf.td_p > 0.01, nf.td_eh, 0))))
         let nf.wave_cy = nf.wave_ph / 2
         let nf.wave_bass = clamp(bands.0 * 1.8, 0, 1)
-        let nf.wave_on = not motion.reduced and frame_wave_on and nf.wave_k > 0.001 and nf.wave_panel_on > 0.5 and (nf.music or (nf.cp_p > 0.01 and nf.cp_p < 0.995) or (nf.ct_p > 0.01 and nf.ct_p < 0.995) or (nf.launch_p > 0.01 and nf.launch_p < 0.995) or abs(nf.cp_wob) > 1 or abs(nf.ct_wob) > 1 or abs(nf.la_wob) > 1)
+        let nf.wave_on = not motion.reduced and frame_wave_on and nf.wave_k > 0.001 and nf.wave_panel_on > 0.5 and (nf.music or (nf.cp_p > 0.01 and nf.cp_p < 0.995) or (nf.ct_p > 0.01 and nf.ct_p < 0.995) or (nf.launch_p > 0.01 and nf.launch_p < 0.995) or (nf.td_p > 0.01 and nf.td_p < 0.995) or abs(nf.cp_wob) > 1 or abs(nf.ct_wob) > 1 or abs(nf.la_wob) > 1 or abs(nf.td_wob) > 1)
         let nf.sm = music_frame_sens
         let nf.hm = music_frame_hgt
         let nf.bon = if(nf.music, 1, 0)
@@ -181,7 +203,7 @@ part NotchFrame {
         //  vertical edges cap at 24 for aspect-matched spacing on 16:9 screens.
         let nf.nuse = clamp(music_frame_cols, 6, 48)
         let nf.nuse_v = min(nf.nuse, 24)
-        let nf.drawer_waves_on = nf.music and (panel_open or nf.cp_p > 0.01 or center_open or nf.ct_p > 0.01)
+        let nf.drawer_waves_on = nf.music and (panel_open or nf.cp_p > 0.01 or center_open or nf.ct_p > 0.01 or todo_open or nf.td_p > 0.01)
         let nf.shine_x = if(glass_shine, floor(pointer.x / 24) * 24, 0)
         let nf.shine_y = if(glass_shine, floor(pointer.y / 24) * 24, 0)
         let nf.bw = 17 * mix(0.8, 1.9, music_frame_blend / 100)
@@ -189,7 +211,8 @@ part NotchFrame {
         let nf.cp_shift = if(panel_open or nf.cp_p > 0.01, 0, 30000)
         let nf.ct_shift = if(center_open or nf.ct_p > 0.01, 0, 30000)
         let nf.la_shift = if(launch_open or nf.launch_p > 0.01, 0, 30000)
-        let nf.bulge_hot = not panel_open and not center_open and not launch_open and not nt_center and not motion.reduced and nf_clock.hover > 0.5
+        let nf.td_shift = if(todo_open or nf.td_p > 0.01, 0, 30000)
+        let nf.bulge_hot = not panel_open and not center_open and not launch_open and not nt_center and not todo_open and not motion.reduced and nf_clock.hover > 0.5
         follow nf_bulge_p = if(nf.bulge_hot, 1, 0)
         follow nf_bulge_x = if(nf.bulge_hot, clamp(pointer.x, nf.cx - nf.clock_w / 2 + 28, nf.cx + nf.clock_w / 2 - 28), nf.cx)
         let nf.bulge_shift = if(nf_bulge_p > 0.01, 0, 30000)
@@ -478,19 +501,23 @@ part NotchFrame {
             nf_sec_tens: 1 ~190ms after 10ms
         }
 
-        //  Centre bar modules: CPU, Memory, Network & nearest Countdown (ordered via bar_ord_*).
+        //  Centre bar modules: CPU, Memory, GPU, Network & nearest Countdown (ordered via bar_ord_*).
         let nf.cpu_u = clamp(nf_cpu_s, 0, 1)
         let nf.mem_u = clamp(nf_mem_s, 0, 1)
+        let nf.gpu_u = clamp(nf_gpu_s, 0, 1)
         let nf.cpu_x = nf.bar_x0 + nf_pos_cpu
         let nf.mem_x = nf.bar_x0 + nf_pos_mem
+        let nf.gpu_x = nf.bar_x0 + nf_pos_gpu
         let nf.cpu_cx = nf.cpu_x + nf_ring_r + nf_ring_w / 2
         let nf.mem_cx = nf.mem_x + nf_ring_r + nf_ring_w / 2
+        let nf.gpu_cx = nf.gpu_x + nf_ring_r + nf_ring_w / 2
         let nf.cpu_col = mix(primary, alert, clamp((nf.cpu_u - 0.80) / 0.20, 0, 1))
         let nf.mem_col = mix(secondary, alert, clamp((nf.mem_u - 0.84) / 0.16, 0, 1))
+        let nf.gpu_col = mix(primary, alert, clamp((nf.gpu_u - 0.80) / 0.20, 0, 1))
 
         //  Unoccupied track: muted neutral translucent hollow glass rings.
         body {
-            show: nf_glass_on and (nf_m_cpu or nf_m_mem)
+            show: nf_glass_on and (nf_m_cpu or nf_m_mem or nf_m_gpu)
             color: mix(deep, tint, 0.30)
             glass: nf.gm_gl
             lens: false
@@ -501,6 +528,7 @@ part NotchFrame {
             opacity: 38%
             ellipse { at: nf.cpu_cx + if(nf_m_cpu, 0, 30000), nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
             ellipse { at: nf.mem_cx + if(nf_m_mem, 0, 30000), nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
+            ellipse { at: nf.gpu_cx + if(nf_m_gpu, 0, 30000), nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
         }
 
         //  CPU: hollow thick glass ring + percentage to its right
@@ -533,6 +561,23 @@ part NotchFrame {
                 }
             }
             text sys_mem_pct { at: nf.mem_cx + (nf_ring_r + nf_ring_w / 2) * nf.ic_s + 5, nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: mix(ink, nf.mem_col, 0.30 + 0.45 * nf.mem_u); family: "Space Grotesk"; measure: nf_mem_m }
+        }
+
+        //  GPU: hollow thick glass ring (matching Center System GPU primary ring) + centered G + percentage
+        group {
+            show: nf_m_gpu
+            group {
+                move: nf.gpu_cx, nf.bar_cy
+                pivot: 0, 0
+                scale: nf.ic_s
+                ellipse { at: 0, 0; radius: nf_ring_r; stroke: nf_ring_w; color: mix(deep, ink, 0.18); opacity: 26%; show: not nf_glass_on }
+                group {
+                    glow: 4, 22%
+                    arc { at: 0, 0; radius: nf_ring_r; width: nf_ring_w + 0.2; span: 360deg * clamp(nf.gpu_u, 0.03, 1); rotate: 180deg * clamp(nf.gpu_u, 0.03, 1); color: nf.gpu_col; opacity: 100% }
+                }
+            }
+            text "G" { at: nf.gpu_cx, nf.bar_cy; anchor: center; size: clamp(nf_ring_r * nf.ic_s * 0.90, 6.5, 9.5); weight: 700; color: mix(ink, nf.gpu_col, 0.45); opacity: 88%; family: "Space Grotesk" }
+            text sys_gpu_txt { at: nf.gpu_cx + (nf_ring_r + nf_ring_w / 2) * nf.ic_s + 5, nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: mix(ink, nf.gpu_col, 0.30 + 0.45 * nf.gpu_u); family: "Space Grotesk"; measure: nf_gpu_m }
         }
 
         //  Network: primary download chevron + secondary upload chevron
@@ -571,13 +616,52 @@ part NotchFrame {
             text bar_cd_days { at: nf.cd_x + nf_cd_t_m.width + if(nf_glass_on, 7, 3), nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: nf.cd_col; family: "Noto Sans CJK SC"; measure: nf_cd_d_m }
         }
 
+        //  Todo unfinished counter (primary icon + secondary count; click toggles Todo drawer).
+        let nf.todo_x = nf.bar_x0 + nf_pos_todo
+        let nf.todo_hot = max(nf_todo_hit.hover, if(todo_open, 1, 0))
+        let nf.todo_pw = max(20, nf_todo_m.width + 10)
+        body {
+            show: nf_glass_on and nf_m_todo
+            color: nf.gm_col_b
+            glass: if(bar_num_style == 1, 0.85, if(bar_num_style == 2, 0.75, 0.80))
+            lens: false
+            tint: if(bar_num_style == 3, 0.42, 0.30) + 0.14 * nf.todo_hot
+            frost: nf.gm_fr
+            rim: 72% + 22% * nf.todo_hot
+            shine: 0, 0
+            opacity: 50% + 18% * nf.todo_hot
+            box { from: nf.todo_x + 17, nf.bar_cy - (nf_sub_fs + 6) / 2; size: nf.todo_pw, nf_sub_fs + 6; corner: (nf_sub_fs + 6) / 2 }
+        }
+        group {
+            show: nf_m_todo
+            box { from: nf.todo_x - 3, nf.bar_cy - (nf_sub_fs + 8) / 2; size: nf_w_todo + 6, nf_sub_fs + 8; corner: (nf_sub_fs + 8) / 2; color: primary; opacity: 14% * nf.todo_hot }
+            group {
+                move: nf.todo_x + 7, nf.bar_cy
+                pivot: 0, 0
+                scale: nf.ic_s
+                box { at: 0, 0; size: 11.5, 11.5; corner: 3.2; color: primary; opacity: if(todo_open_cnt > 0, 20% + 16% * nf.todo_hot, 12% + 12% * nf.todo_hot) }
+                box { at: 0, 0; size: 11.5, 11.5; corner: 3.2; stroke: 1.45; color: primary; opacity: if(todo_open_cnt > 0, 96%, 76% + 22% * nf.todo_hot) }
+                path { at: 0, 0; stroke: 1.5; color: primary; opacity: if(todo_open_cnt > 0, 98%, 78% + 20% * nf.todo_hot); move -2.8, 0.2; line -0.6, 2.4; line 3.2, -2.3 }
+            }
+            text todo_open_txt {
+                at: nf.todo_x + if(nf_glass_on, 17 + (nf.todo_pw - nf_todo_m.width) / 2, 18), nf.bar_cy
+                anchor: left center
+                size: nf_sub_fs
+                weight: 700
+                color: secondary
+                family: "Space Grotesk"
+                measure: nf_todo_m
+            }
+        }
+
         //  Click anywhere outside an open drawer to dismiss it (inner panel shields sit above this).
-        zone box nf_drawer_dismiss { from: 0, 0; size: nf.w, nf.h; active: panel_open or center_open or launch_open or nt_center; label: "Close open drawer" }
+        zone box nf_drawer_dismiss { from: 0, 0; size: nf.w, nf.h; active: panel_open or center_open or launch_open or nt_center or todo_open; label: "Close open drawer" }
         on press nf_drawer_dismiss while audio_pick_open { emit ui_sound; audio_pick_open = false }
         on press nf_drawer_dismiss while panel_open and not audio_pick_open { emit ui_sound; emit settings_close }
         on press nf_drawer_dismiss while center_open and not audio_pick_open { emit ui_sound; emit center_close }
         on press nf_drawer_dismiss while launch_open and not audio_pick_open { emit ui_sound; emit launch_close }
         on press nf_drawer_dismiss while nt_center and not audio_pick_open { emit ui_sound; emit nt_center_close }
+        on press nf_drawer_dismiss while todo_open and not audio_pick_open { emit ui_sound; emit todo_close }
 
         zone box nf_clock { from: nf.cx - nf.clock_w / 2, 0; size: nf.clock_w, nf.clock_h; corner: 20; cursor: pointer; role: button; label: "Open centre panel" }
         on press nf_clock { ripple nf_clock; emit ui_sound; emit center_toggle }
@@ -587,10 +671,14 @@ part NotchFrame {
         on press nf_cpu_hit { ripple nf_cpu_hit; emit ui_sound; emit ipc_open_center(1) }
         zone box nf_mem_hit { from: nf.mem_x - 4, 0; size: max(1, nf_w_mem + 8), nf.clock_h; corner: 12; cursor: pointer; active: nf_m_mem; role: button; label: "Open system monitor" }
         on press nf_mem_hit { ripple nf_mem_hit; emit ui_sound; emit ipc_open_center(1) }
+        zone box nf_gpu_hit { from: nf.gpu_x - 4, 0; size: max(1, nf_w_gpu + 8), nf.clock_h; corner: 12; cursor: pointer; active: nf_m_gpu; role: button; label: "Open system monitor" }
+        on press nf_gpu_hit { ripple nf_gpu_hit; emit ui_sound; emit ipc_open_center(1) }
         zone box nf_net_hit { from: nf.net_x - 4, 0; size: max(1, nf_w_net + 8), nf.clock_h; corner: 12; cursor: pointer; active: nf_m_net; role: button; label: "Open system monitor" }
         on press nf_net_hit { ripple nf_net_hit; emit ui_sound; emit ipc_open_center(1) }
         zone box nf_cd_hit { from: nf.cd_x - 4, 0; size: max(1, nf_w_cd + 8), nf.clock_h; corner: 12; cursor: pointer; active: nf_m_cd; role: button; label: "Open calendar" }
         on press nf_cd_hit { ripple nf_cd_hit; emit ui_sound; emit ipc_open_center(5) }
+        zone box nf_todo_hit { from: nf.todo_x - 4, 0; size: max(1, nf_w_todo + 8), nf.clock_h; corner: 12; cursor: pointer; active: nf_m_todo; role: button; label: "Open todo panel" }
+        on press nf_todo_hit { ripple nf_todo_hit; emit ui_sound; emit todo_toggle }
 
         group {
             show: panel_open or cp_np > 0.01
@@ -612,8 +700,14 @@ part NotchFrame {
         }
         group {
             show: nt_center or ntc_p > 0.01
-            NotchDrawerContent(ntc_p, 480, nf.notify_h, center_fx) {
+            NotchDrawerContent(ntc_p, 480, nf.notify_h, 5) {
                 NotificationCenterContent()
+            }
+        }
+        group {
+            show: todo_open or td_np > 0.01
+            NotchDrawerContent(td_np, 660, nf.todo_h, 5) {
+                include "../todo/panel.plm" while todo_open or td_np > 0.01
             }
         }
         let nf.nt_dx = if(nt_pos == 0, nf.cx - 147, nf.w - nf.rail - 302)
@@ -652,8 +746,8 @@ part NotchFrame {
             on press ap_body { audio_pick_open = audio_pick_open }
             body {
                 show: not glass_frost_auto
-                color: mix(panel, primary, 0.35)
-                opacity: 1% * max(glass_tint, 84)
+                color: if(glass_on, mix(panel, primary, 0.35), #121316)
+                opacity: if(glass_on, 1% * max(glass_tint, 84), 86%)
                 tint: glass_color_tint / 100
                 glass: if(glass_on, 1% * glass_mix, 0%)
                 lens: glass_on and glass_bend
@@ -667,15 +761,16 @@ part NotchFrame {
                 mirror: glass_mirror
                 highlight: glass_highlight
                 ripple: glass_ripple
-                border: 1.5 * glass_border / 100, ink
+                rim: if(glass_on, 0%, 44%)
+                border: if(glass_on, 1.5 * glass_border / 100, 0.9), if(glass_on, ink, #ffffff32)
                 shine: if(glass_shine, pointer.x, 0), if(glass_shine, pointer.y, 0)
-                shadow: 0, 10, 28, 1% * glass_shadow_amt, glass_shadow
+                shadow: 0, 10, 28, if(glass_on, 1% * glass_shadow_amt, 40%), glass_shadow
                 box { from: 0, 0; size: 420, 500; corner: 18 }
             }
             body {
                 show: glass_frost_auto
-                color: mix(panel, primary, 0.35)
-                opacity: 1% * max(glass_tint, 84)
+                color: if(glass_on, mix(panel, primary, 0.35), #121316)
+                opacity: if(glass_on, 1% * max(glass_tint, 84), 86%)
                 tint: glass_color_tint / 100
                 glass: if(glass_on, 1% * glass_mix, 0%)
                 lens: glass_on and glass_bend
@@ -689,12 +784,13 @@ part NotchFrame {
                 mirror: glass_mirror
                 highlight: glass_highlight
                 ripple: glass_ripple
-                border: 1.5 * glass_border / 100, ink
+                rim: if(glass_on, 0%, 44%)
+                border: if(glass_on, 1.5 * glass_border / 100, 0.9), if(glass_on, ink, #ffffff32)
                 shine: if(glass_shine, pointer.x, 0), if(glass_shine, pointer.y, 0)
-                shadow: 0, 10, 28, 1% * glass_shadow_amt, glass_shadow
+                shadow: 0, 10, 28, if(glass_on, 1% * glass_shadow_amt, 40%), glass_shadow
                 box { from: 0, 0; size: 420, 500; corner: 18 }
             }
-            box { from: 0, 0; size: 420, 500; corner: 18; stroke: 1.5; color: primary; opacity: 34% }
+            box { from: 0, 0; size: 420, 500; corner: 18; stroke: 1.5; color: primary; opacity: 34%; show: glass_on }
             text "OUTPUT DEVICE" { at: 22, 26; anchor: left center; size: 10; weight: 700; color: secondary; family: "Space Grotesk" }
             line { from: 22, 44; to: 398, 44; width: 1; color: ink; opacity: 10% }
             repeat o in 0..8 {

@@ -1,0 +1,413 @@
+part DesktopWeather {
+    //  Desktop weather card rendered inside the stationary `desktop_widgets`
+    //  bottom-layer surface for exact 1:1 pixel pointer dragging.
+    //  Supports Detailed mode (当日详细气象 + 近三天预报) and Simple mode (当日概览).
+
+    //  Clean flat vector weather glyph (0 clear · 1 partly · 2 cloudy · 3 fog · 4 rain · 5 snow · 6 storm).
+    component DwWeatherGlyph(cx: number, cy: number, s: number, kind: number) {
+        group {
+            move: cx, cy
+            pivot: 0, 0
+            scale: s
+
+            //  0: Clear sun
+            group {
+                show: kind == 0
+                ellipse { at: 0, 0; radius: 8.5; stroke: 2.1; color: primary }
+                line { from: 0, -15; to: 0, -12; width: 2; color: secondary }
+                line { from: 0, 12;  to: 0, 15;  width: 2; color: secondary }
+                line { from: -15, 0; to: -12, 0; width: 2; color: secondary }
+                line { from: 12, 0;  to: 15, 0;  width: 2; color: secondary }
+                line { from: -10.6, -10.6; to: -8.5, -8.5; width: 2; color: primary }
+                line { from: 8.5, -8.5;    to: 10.6, -10.6; width: 2; color: primary }
+                line { from: -10.6, 10.6;  to: -8.5, 8.5;  width: 2; color: primary }
+                line { from: 8.5, 8.5;     to: 10.6, 10.6; width: 2; color: primary }
+            }
+
+            //  1: Partly cloudy (sun peeking top-right behind flat cloud)
+            group {
+                show: kind == 1
+                ellipse { at: 6, -6; radius: 5.8; stroke: 1.8; color: secondary }
+                line { from: 6, -15.5; to: 6, -13.5; width: 1.7; color: secondary }
+                line { from: 15.5, -6; to: 13.5, -6; width: 1.7; color: secondary }
+                line { from: 12.6, -12.6; to: 11.1, -11.1; width: 1.7; color: secondary }
+                path {
+                    at: -2, 3
+                    stroke: 2.1
+                    color: primary
+                    move -10, 6
+                    line 9, 6
+                    curve 9, -3 via 14, 1.5
+                    curve 1, -7 via 7, -8
+                    curve -8, -3 via -6, -9
+                    curve -10, 6 via -15, 1
+                    close
+                }
+            }
+
+            //  2: Cloudy / overcast
+            group {
+                show: kind == 2
+                path {
+                    at: 0, 1
+                    stroke: 2.1
+                    color: primary
+                    move -11, 6
+                    line 10, 6
+                    curve 10, -3 via 15, 1.5
+                    curve 2, -8 via 8, -9
+                    curve -8, -3 via -6, -10
+                    curve -11, 6 via -16, 1
+                    close
+                }
+            }
+
+            //  3: Fog / haze
+            group {
+                show: kind == 3
+                line { from: -12, -5; to: 9, -5;  width: 2.2; color: primary }
+                line { from: -9, 1;   to: 13, 1;  width: 2.2; color: secondary }
+                line { from: -12, 7;  to: 6, 7;   width: 2.2; color: faint }
+            }
+
+            //  4: Rain
+            group {
+                show: kind == 4
+                path {
+                    at: 0, -4
+                    stroke: 2.0
+                    color: ink
+                    move -10, 5
+                    line 9, 5
+                    curve 9, -3 via 14, 1
+                    curve 1, -7 via 7, -8
+                    curve -8, -3 via -6, -9
+                    curve -10, 5 via -15, 1
+                    close
+                }
+                line { from: -5, 5; to: -7.5, 11.5; width: 2.0; color: primary }
+                line { from: 1, 5;  to: -1.5, 11.5; width: 2.0; color: secondary }
+                line { from: 7, 5;  to: 4.5, 11.5;  width: 2.0; color: primary }
+            }
+
+            //  5: Snow
+            group {
+                show: kind == 5
+                path {
+                    at: 0, -4
+                    stroke: 2.0
+                    color: ink
+                    move -10, 5
+                    line 9, 5
+                    curve 9, -3 via 14, 1
+                    curve 1, -7 via 7, -8
+                    curve -8, -3 via -6, -9
+                    curve -10, 5 via -15, 1
+                    close
+                }
+                ellipse { at: -6, 9;  radius: 1.9; color: primary }
+                ellipse { at: 0, 12;  radius: 1.9; color: secondary }
+                ellipse { at: 6, 9;   radius: 1.9; color: primary }
+            }
+
+            //  6: Thunderstorm
+            group {
+                show: kind == 6
+                path {
+                    at: 0, -5
+                    stroke: 2.0
+                    color: ink
+                    move -10, 5
+                    line 9, 5
+                    curve 9, -3 via 14, 1
+                    curve 1, -7 via 7, -8
+                    curve -8, -3 via -6, -9
+                    curve -10, 5 via -15, 1
+                    close
+                }
+                path { at: 0, 2; stroke: 2.1; color: secondary; move 1, 0; line -3.5, 6; line 1, 6; line -2, 12.5 }
+            }
+        }
+    }
+
+    let dw_p = clamp(desk_wx_p, 0, 1)
+    let dw_c = clamp(desk_wx_cmp, 0, 1)
+    let dw_cw = 364
+    let dw_ch = mix(442, 174, dw_c)
+    let dw_r = 18
+    //  Default placement: top-left below notch bar (never collides with top-right countdown).
+    let dw_ox = if(desk_wx_x < 0, 24, clamp(desk_wx_x, 8, max(8, dw_scr_w - dw_cw - 8)))
+    let dw_oy = if(desk_wx_y < 0, max(notch_clock_h + 20, 64), clamp(desk_wx_y, 8, max(8, dw_scr_h - dw_ch - 8)))
+
+    //  Follow NotchFrame's exact panel colour & smoke/tint formula.
+    let dw_smoke_bg = mix(tint, #000000, glass_smoke * 0.65)
+    let dw_frame_color = mix(dw_smoke_bg, primary,
+        if(notch_tint_on, clamp(notch_tint_depth / 100, 0, 1), 0))
+    let dw_border_w = max(1.5 * glass_border / 100, 1.5 * desk_wx_dg)
+    let dw_border_col = mix(ink, primary, desk_wx_dg)
+
+    //  Interactive zones: grip expands to full surface during active drag so
+    //  fast pointer motion never leaves the zone or loses 1:1 capture.
+    zone box dw_grip {
+        from: if(desk_wx_drag, 0, dw_ox), if(desk_wx_drag, 0, dw_oy)
+        size: if(desk_wx_drag, dw_scr_w, dw_cw), if(desk_wx_drag, dw_scr_h, dw_ch)
+        corner: if(desk_wx_drag, 0, dw_r)
+        cursor: pointer
+        active: desk_wx_ready and desk_wx_on and not desk_cd_drag
+        label: "拖动桌面天气卡片"
+    }
+    on press dw_grip while not dw_ref_btn.hover and not dw_mode_btn.hover and not dw_set_btn.hover {
+        desk_wx_ox = dw_ox
+        desk_wx_oy = dw_oy
+        desk_wx_drag = true
+        desk_top_widget = 2
+    }
+    on drag dw_grip while desk_wx_drag {
+        desk_wx_x = clamp(desk_wx_ox + drag.dx, 8, max(8, dw_scr_w - dw_cw - 8))
+        desk_wx_y = clamp(desk_wx_oy + drag.dy, 8, max(8, dw_scr_h - dw_ch - 8))
+    }
+    on release dw_grip while desk_wx_drag {
+        desk_wx_drag = false
+        emit desk_wx_save
+    }
+    on press right dw_grip { }
+
+    zone box dw_ref_btn { at: dw_ox + 290, dw_oy + 21; size: 24, 24; corner: 12; cursor: pointer; active: desk_wx_ready and desk_wx_on and not desk_wx_drag and not desk_cd_drag; label: "刷新天气" }
+    on press dw_ref_btn { emit ui_sound; emit desk_wx_refresh }
+    on press right dw_ref_btn { }
+
+    zone box dw_mode_btn { at: dw_ox + 318, dw_oy + 21; size: 24, 24; corner: 12; cursor: pointer; active: desk_wx_ready and desk_wx_on and not desk_wx_drag and not desk_cd_drag; label: "切换天气详细/简易模式" }
+    on press dw_mode_btn { emit ui_sound; toggle desk_wx_compact }
+    on press right dw_mode_btn { }
+
+    zone box dw_set_btn { at: dw_ox + 346, dw_oy + 21; size: 24, 24; corner: 12; cursor: pointer; active: desk_wx_ready and desk_wx_on and not desk_wx_drag and not desk_cd_drag; label: "打开天气组件设置" }
+    on press dw_set_btn { emit ui_sound; emit ipc_open_settings(12) }
+    on press right dw_set_btn { }
+
+    group {
+        show: desk_wx_ready and (desk_wx_on or desk_wx_p > 0.01)
+        z: if(desk_wx_drag or desk_top_widget == 2, 2, 1)
+        opacity: dw_p
+        scale: 0.95 + 0.05 * dw_p
+        pivot: dw_ox + dw_cw / 2, dw_oy + dw_ch / 2
+        let dw_hot = clamp(max(dw_grip.hover, max(dw_ref_btn.hover, max(dw_mode_btn.hover, dw_set_btn.hover))), 0, 1)
+
+        //  ── Outer Card: follows NotchFrame's exact panel colour, opacity & glass ─
+        body {
+            show: not glass_frost_auto
+            color: dw_frame_color
+            glass: if(glass_on, 1% * glass_mix, 0%)
+            opacity: 1% * glass_tint
+            tint: glass_color_tint / 100
+            lens: false
+            frost: glass_frost / 100
+            refraction: glass_refr
+            dispersion: glass_disp
+            dome: glass_dome
+            milk: glass_milk
+            smoke: glass_smoke
+            vivid: glass_vivid
+            mirror: glass_mirror
+            highlight: glass_highlight
+            ripple: glass_ripple
+            border: dw_border_w, dw_border_col
+            rim: 1% * glass_edge
+            shine: if(glass_shine, pointer.x, dw_ox + 100), if(glass_shine, pointer.y, dw_oy + 32)
+            shadow: 0, 2 + 4 * desk_wx_dg, 12 + 4 * desk_wx_dg, 1% * glass_shadow_amt, glass_shadow
+            box { from: dw_ox, dw_oy; size: dw_cw, dw_ch; corner: dw_r }
+        }
+        body {
+            show: glass_frost_auto
+            color: dw_frame_color
+            glass: if(glass_on, 1% * glass_mix, 0%)
+            opacity: 1% * glass_tint
+            tint: glass_color_tint / 100
+            lens: false
+            frost: auto
+            refraction: glass_refr
+            dispersion: glass_disp
+            dome: glass_dome
+            milk: glass_milk
+            smoke: glass_smoke
+            vivid: glass_vivid
+            mirror: glass_mirror
+            highlight: glass_highlight
+            ripple: glass_ripple
+            border: dw_border_w, dw_border_col
+            rim: 1% * glass_edge
+            shine: if(glass_shine, pointer.x, dw_ox + 100), if(glass_shine, pointer.y, dw_oy + 32)
+            shadow: 0, 2 + 4 * desk_wx_dg, 12 + 4 * desk_wx_dg, 1% * glass_shadow_amt, glass_shadow
+            box { from: dw_ox, dw_oy; size: dw_cw, dw_ch; corner: dw_r }
+        }
+
+        group {
+            clip inset 0 box { from: dw_ox, dw_oy; size: dw_cw, dw_ch; corner: dw_r }
+
+            //  ── Header Bar (flat unified Chinese header) ───────────────
+            ellipse { at: dw_ox + 18, dw_oy + 21; radius: 3; color: primary; opacity: 100% }
+            text "天气" { at: dw_ox + 30, dw_oy + 21; anchor: left center; size: 11; weight: 700; color: mix(ink, primary, 0.45); family: "Noto Sans CJK SC" }
+            ellipse { at: dw_ox + 60, dw_oy + 21; radius: 1.4; color: faint; opacity: 70%; show: wx_ready }
+            text wx_city { at: dw_ox + 68, dw_oy + 21; anchor: left center; size: 11.5; weight: 600; color: ink; width: 130; lines: 1; show: wx_ready; family: "Noto Sans CJK SC" }
+            text "未设置城市" { at: dw_ox + 68, dw_oy + 21; anchor: left center; size: 11; color: faint; show: not wx_configured; family: "Noto Sans CJK SC" }
+
+            //  Subtle drag grip dots in top center (appear on hover/drag).
+            repeat gx in 0..3 {
+                repeat gy in 0..2 {
+                    ellipse { at: dw_ox + 206 + gx * 5, dw_oy + 19 + gy * 4.5; radius: 1.1; color: mix(faint, primary, desk_wx_dg); opacity: 42% * dw_hot + 58% * desk_wx_dg }
+                }
+            }
+
+            //  Refresh flat icon button.
+            ellipse { at: dw_ox + 290, dw_oy + 21; radius: 11; color: primary; opacity: 14% * dw_ref_btn.hover }
+            arc { at: dw_ox + 290, dw_oy + 21; radius: 4.6; width: 1.35; span: 275deg; rotate: 35deg; color: mix(mix(ink, faint, 0.45), primary, dw_ref_btn.hover); opacity: 86% + 14% * dw_ref_btn.hover }
+            path { at: dw_ox + 290, dw_oy + 21; stroke: 1.35; color: mix(mix(ink, faint, 0.45), primary, dw_ref_btn.hover); opacity: 86% + 14% * dw_ref_btn.hover; move 2.0, -5.8; line 4.6, -4.4; line 2.6, -1.8 }
+
+            //  Detailed / Simple toggle chevron button.
+            ellipse { at: dw_ox + 318, dw_oy + 21; radius: 11; color: primary; opacity: 14% * dw_mode_btn.hover }
+            path { at: dw_ox + 318, dw_oy + 21; stroke: 1.5; color: mix(mix(ink, faint, 0.45), primary, dw_mode_btn.hover); opacity: 86% + 14% * dw_mode_btn.hover; move -3.5, if(desk_wx_compact, -1.5, 1.5); line 0, if(desk_wx_compact, 2, -2); line 3.5, if(desk_wx_compact, -1.5, 1.5) }
+
+            //  Open Weather Widget Settings flat icon button (two horizontal sliders).
+            ellipse { at: dw_ox + 346, dw_oy + 21; radius: 11; color: secondary; opacity: 14% * dw_set_btn.hover }
+            line { from: dw_ox + 341, dw_oy + 18.5; to: dw_ox + 351, dw_oy + 18.5; width: 1.25; color: mix(mix(ink, faint, 0.45), secondary, dw_set_btn.hover); opacity: 86% + 14% * dw_set_btn.hover }
+            ellipse { at: dw_ox + 344, dw_oy + 18.5; radius: 1.7; color: mix(mix(ink, faint, 0.45), secondary, dw_set_btn.hover); opacity: 92% }
+            line { from: dw_ox + 341, dw_oy + 23.5; to: dw_ox + 351, dw_oy + 23.5; width: 1.25; color: mix(mix(ink, faint, 0.45), secondary, dw_set_btn.hover); opacity: 86% + 14% * dw_set_btn.hover }
+            ellipse { at: dw_ox + 348, dw_oy + 23.5; radius: 1.7; color: mix(mix(ink, faint, 0.45), secondary, dw_set_btn.hover); opacity: 92% }
+
+            //  Crisp header divider.
+            box { from: dw_ox + 18, dw_oy + 37; size: 328, 1; color: #ffffff; opacity: 10% }
+
+            //  ── Hero Current Weather (shown in both Detailed & Simple modes) ─
+            group {
+                show: wx_ready
+
+                box { from: dw_ox + 18, dw_oy + 50; size: 2.5, 72; corner: 1.25; color: primary; opacity: 96% }
+
+                //  Condition + feels-like row.
+                text wx_desc  { at: dw_ox + 30, dw_oy + 56; anchor: left center; size: 12; weight: 700; color: secondary; width: 64; lines: 1; family: "Noto Sans CJK SC" }
+                text wx_feels { at: dw_ox + 96, dw_oy + 56; anchor: left center; size: 11; weight: 500; color: mix(ink, faint, 0.65); width: 112; lines: 1; family: "Noto Sans CJK SC" }
+
+                //  Current temperature readout.
+                text "{wx_temp}°" { at: dw_ox + 30, dw_oy + 88; anchor: left center; size: 34; weight: 700; color: ink; family: "Space Grotesk" }
+
+                //  Today's High / Low + last updated.
+                text "最高 {wx_hi_cn}" { at: dw_ox + 30, dw_oy + 116; anchor: left center; size: 11; weight: 600; color: primary; family: "Noto Sans CJK SC" }
+                text "最低 {wx_lo_cn}" { at: dw_ox + 96, dw_oy + 116; anchor: left center; size: 11; weight: 600; color: secondary; family: "Noto Sans CJK SC" }
+                text wx_updated { at: dw_ox + 346, dw_oy + 116; anchor: right center; size: 10; weight: 500; color: mix(ink, faint, 0.6); family: "Noto Sans CJK SC" }
+
+                //  Flat vector weather icon on the right.
+                DwWeatherGlyph(dw_ox + 314, dw_oy + 76, 1.15, wx_kind)
+
+                //  ── Simple Mode Bottom Summary Strip (today's key metrics in 1 clean line) ─
+                group {
+                    show: dw_c > 0.08
+                    opacity: clamp((dw_c - 0.15) * 1.4, 0, 1)
+
+                    box { from: dw_ox + 18, dw_oy + 134; size: 328, 1; color: #ffffff; opacity: 9% }
+                    text "湿度 {wx_humidity}" { at: dw_ox + 18, dw_oy + 153; anchor: left center; size: 10.5; weight: 600; color: ink; family: "Noto Sans CJK SC" }
+                    text wx_wind_cn { at: dw_ox + 128, dw_oy + 153; anchor: center; size: 10.5; weight: 600; color: primary; family: "Noto Sans CJK SC" }
+                    text "降雨 {wx_pop}" { at: dw_ox + 216, dw_oy + 153; anchor: center; size: 10.5; weight: 600; color: mix(ink, faint, 0.55); family: "Noto Sans CJK SC" }
+                    text "空气 {wx_aqi_txt}" { at: dw_ox + 346, dw_oy + 153; anchor: right center; size: 10.5; weight: 600; color: if(wx_aqi > 100, secondary, primary); show: wx_aqi >= 0; family: "Noto Sans CJK SC" }
+                    text "云量 {wx_cloud}" { at: dw_ox + 346, dw_oy + 153; anchor: right center; size: 10.5; weight: 600; color: mix(ink, faint, 0.55); show: wx_aqi < 0; family: "Noto Sans CJK SC" }
+                }
+
+                //  ── Detailed Mode Body (Today's Full Metrics + 3-Day Forecast) ─
+                group {
+                    show: dw_c < 0.96
+                    opacity: clamp(1 - dw_c * 1.4, 0, 1)
+
+                    //  Section 1: 今日详情
+                    box { from: dw_ox + 18, dw_oy + 133; size: 328, 1; color: #ffffff; opacity: 10% }
+                    text "今日详情" { at: dw_ox + 18, dw_oy + 148; anchor: left center; size: 10; weight: 700; color: mix(ink, primary, 0.45); family: "Noto Sans CJK SC" }
+                    text "露点 {wx_dew} · 云量 {wx_cloud}" { at: dw_ox + 346, dw_oy + 148; anchor: right center; size: 10; weight: 500; color: mix(ink, faint, 0.6); family: "Noto Sans CJK SC" }
+
+                    //  Borderless 2x3 flat metrics grid with 1px hairlines.
+                    box { from: dw_ox + 126, dw_oy + 166; size: 1, 76; color: #ffffff; opacity: 8% }
+                    box { from: dw_ox + 238, dw_oy + 166; size: 1, 76; color: #ffffff; opacity: 8% }
+                    box { from: dw_ox + 18,  dw_oy + 205; size: 328, 1; color: #ffffff; opacity: 8% }
+
+                    //  Row 1: 湿度 · 风力风向 · 降雨概率
+                    text "湿度" { at: dw_ox + 18,  dw_oy + 172; anchor: left center; size: 9.5; color: mix(ink, faint, 0.68); family: "Noto Sans CJK SC" }
+                    text wx_humidity { at: dw_ox + 18, dw_oy + 190; anchor: left center; size: 13.5; weight: 700; color: ink; family: "Space Grotesk" }
+
+                    text "风力风向" { at: dw_ox + 136, dw_oy + 172; anchor: left center; size: 9.5; color: mix(ink, faint, 0.68); family: "Noto Sans CJK SC" }
+                    text wx_wind_cn { at: dw_ox + 136, dw_oy + 190; anchor: left center; size: 12.5; weight: 700; color: primary; width: 98; lines: 1; family: "Noto Sans CJK SC" }
+
+                    text "降雨 · 降水量" { at: dw_ox + 248, dw_oy + 172; anchor: left center; size: 9.5; color: mix(ink, faint, 0.68); family: "Noto Sans CJK SC" }
+                    text "{wx_pop} · {wx_precip}" { at: dw_ox + 248, dw_oy + 190; anchor: left center; size: 12; weight: 700; color: ink; width: 98; lines: 1; family: "Space Grotesk" }
+
+                    //  Row 2: 紫外线 · 气压 · 能见度
+                    text "紫外线" { at: dw_ox + 18, dw_oy + 216; anchor: left center; size: 9.5; color: mix(ink, faint, 0.68); family: "Noto Sans CJK SC" }
+                    text wx_uv_txt { at: dw_ox + 18, dw_oy + 234; anchor: left center; size: 12.5; weight: 700; color: secondary; width: 102; lines: 1; family: "Noto Sans CJK SC" }
+
+                    text "气压" { at: dw_ox + 136, dw_oy + 216; anchor: left center; size: 9.5; color: mix(ink, faint, 0.68); family: "Noto Sans CJK SC" }
+                    text wx_pressure { at: dw_ox + 136, dw_oy + 234; anchor: left center; size: 12.5; weight: 700; color: ink; width: 98; lines: 1; family: "Space Grotesk" }
+
+                    text "能见度" { at: dw_ox + 248, dw_oy + 216; anchor: left center; size: 9.5; color: mix(ink, faint, 0.68); family: "Noto Sans CJK SC" }
+                    text wx_vis { at: dw_ox + 248, dw_oy + 234; anchor: left center; size: 12.5; weight: 700; color: ink; width: 98; lines: 1; family: "Space Grotesk" }
+
+                    //  Air quality + Sunrise / Sunset daylight progress strip.
+                    box { from: dw_ox + 18, dw_oy + 250; size: 328, 1; color: #ffffff; opacity: 8% }
+                    text "空气质量" { at: dw_ox + 18, dw_oy + 265; anchor: left center; size: 10; weight: 600; color: mix(ink, faint, 0.65); family: "Noto Sans CJK SC" }
+                    text wx_aqi_txt { at: dw_ox + 68, dw_oy + 265; anchor: left center; size: 10.5; weight: 700; color: if(wx_aqi > 100, secondary, primary); show: wx_aqi >= 0; family: "Noto Sans CJK SC" }
+                    text wx_pm25_txt { at: dw_ox + 140, dw_oy + 265; anchor: left center; size: 10; weight: 500; color: mix(ink, faint, 0.62); show: wx_aqi >= 0; family: "Space Grotesk" }
+                    text "阵风 {wx_wind_gust}" { at: dw_ox + 68, dw_oy + 265; anchor: left center; size: 10.5; weight: 600; color: primary; show: wx_aqi < 0; family: "Noto Sans CJK SC" }
+                    text "日照 {wx_daylight_txt}" { at: dw_ox + 346, dw_oy + 265; anchor: right center; size: 10; weight: 500; color: mix(ink, faint, 0.62); family: "Noto Sans CJK SC" }
+
+                    //  Sunrise -> Sunset live flat solar bar.
+                    text "日出 {wx_sunrise_txt}" { at: dw_ox + 18, dw_oy + 289; anchor: left center; size: 10; weight: 600; color: primary; family: "Noto Sans CJK SC" }
+                    box { from: dw_ox + 90, dw_oy + 288; size: 184, 2; corner: 1; color: ink; opacity: 14% }
+                    body {
+                        gradient: dw_ox + 90, dw_oy + 288 to dw_ox + 274, dw_oy + 288, primary, secondary
+                        box { from: dw_ox + 90, dw_oy + 288; size: max(4, 184 * clamp(desk_wx_sun_s, 0, 1)), 2; corner: 1 }
+                    }
+                    ellipse { at: dw_ox + 90 + 184 * clamp(desk_wx_sun_s, 0, 1), dw_oy + 289; radius: 3; color: mix(primary, secondary, clamp(desk_wx_sun_s, 0, 1)) }
+                    text "日落 {wx_sunset_txt}" { at: dw_ox + 346, dw_oy + 289; anchor: right center; size: 10; weight: 600; color: secondary; family: "Noto Sans CJK SC" }
+
+                    //  Section 2: 近三天预报
+                    box { from: dw_ox + 18, dw_oy + 305; size: 328, 1; color: #ffffff; opacity: 10% }
+                    text "近三天预报" { at: dw_ox + 18, dw_oy + 320; anchor: left center; size: 10; weight: 700; color: mix(ink, secondary, 0.45); family: "Noto Sans CJK SC" }
+                    text "低温 — 高温" { at: dw_ox + 346, dw_oy + 320; anchor: right center; size: 9.5; weight: 500; color: mix(ink, faint, 0.62); family: "Noto Sans CJK SC" }
+
+                    let dw_span = max(1, wx_whi - wx_wlo)
+                    repeat d in 0..3 {
+                        let ry = dw_oy + 336 + d * 32
+                        group {
+                            show: d < wx_daily.count
+                            let d_col = if(d == 0, primary, if(d == 1, secondary, faint))
+                            let bar_l = clamp((wx_daily.$d.lo_n - wx_wlo) / dw_span, 0, 1)
+                            let bar_r = clamp((wx_daily.$d.hi_n - wx_wlo) / dw_span, bar_l, 1)
+                            let bar_w = max(8, (bar_r - bar_l) * 64)
+
+                            box { show: d > 0; from: dw_ox + 18, ry - 2; size: 328, 1; color: #ffffff; opacity: 7% }
+                            box { from: dw_ox + 18, ry + 6; size: 2, 16; corner: 1; color: d_col; opacity: 95% }
+
+                            text wx_daily.$d.day_cn  { at: dw_ox + 30, ry + 14; anchor: left center; size: 12; weight: 600; color: ink; family: "Noto Sans CJK SC" }
+                            text wx_daily.$d.date_md { at: dw_ox + 68, ry + 14; anchor: left center; size: 10; weight: 500; color: mix(ink, faint, 0.65); family: "Space Grotesk" }
+
+                            DwWeatherGlyph(dw_ox + 114, ry + 14, 0.42, wx_daily.$d.kind)
+                            text wx_daily.$d.desc { at: dw_ox + 132, ry + 14; anchor: left center; size: 11; weight: 500; color: mix(ink, faint, 0.55); width: 60; lines: 1; family: "Noto Sans CJK SC" }
+                            text wx_daily.$d.pop  { at: dw_ox + 210, ry + 14; anchor: right center; size: 10; weight: 600; color: primary; show: wx_daily.$d.pop_n > 0; family: "Space Grotesk" }
+
+                            //  Low temp — scaled flat range bar — High temp.
+                            text wx_daily.$d.lo { at: dw_ox + 242, ry + 14; anchor: right center; size: 11.5; weight: 600; color: mix(ink, faint, 0.65); family: "Space Grotesk" }
+                            box { from: dw_ox + 250, ry + 12.5; size: 64, 3; corner: 1.5; color: ink; opacity: 14% }
+                            body {
+                                gradient: dw_ox + 250, ry + 12.5 to dw_ox + 314, ry + 12.5, primary, secondary
+                                box { from: dw_ox + 250 + bar_l * 64, ry + 12.5; size: min(64 - bar_l * 64, bar_w), 3; corner: 1.5 }
+                            }
+                            text wx_daily.$d.hi { at: dw_ox + 346, ry + 14; anchor: right center; size: 12; weight: 700; color: if(d == 0, primary, ink); family: "Space Grotesk" }
+                        }
+                    }
+                }
+            }
+
+            //  Unconfigured / Loading state.
+            group {
+                show: not wx_ready
+                text "暂无天气数据" { at: dw_ox + dw_cw / 2, dw_oy + 84; anchor: center; size: 15; weight: 700; color: ink; show: not wx_configured; family: "Noto Sans CJK SC" }
+                text "点击右上角图标前往设置填写城市" { at: dw_ox + dw_cw / 2, dw_oy + 110; anchor: center; size: 11; color: faint; show: not wx_configured; family: "Noto Sans CJK SC" }
+                text wx_status { at: dw_ox + dw_cw / 2, dw_oy + 96; anchor: center; size: 13; weight: 600; color: secondary; show: wx_configured; family: "Noto Sans CJK SC" }
+            }
+        }
+    }
+}

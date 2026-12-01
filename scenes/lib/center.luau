@@ -12,6 +12,7 @@ local root_of = nil
 local cal_off = 0
 local last_tab = 0
 local last_raw_procs = {}
+local last_raw_net_procs = {}
 local last_iface = nil
 local audio_out_ids = {}
 local audio_watched = false
@@ -132,6 +133,89 @@ local function interval_refresh()
     end
 end
 
+local function format_mb(mb)
+    mb = math.max(0, number(mb, 0))
+    if mb >= 1024 then
+        local gb = mb / 1024
+        if gb >= 100 then return string.format("%.0f GB", gb) end
+        if gb >= 10 then return string.format("%.1f GB", gb) end
+        return string.format("%.2f GB", gb)
+    end
+    if mb >= 100 then return string.format("%.0f MB", mb) end
+    return string.format("%.1f MB", mb)
+end
+
+local function apply_procs()
+    local sort_mem = math.floor(number(fact.sys_proc_sort, 0)) == 1
+    local sorted = {}
+    for _, p in ipairs(last_raw_procs) do sorted[#sorted + 1] = p end
+    table.sort(sorted, function(a, b)
+        if sort_mem then
+            local mba, mbb = number(a.mem_mb, number(a.mem, 0)), number(b.mem_mb, number(b.mem, 0))
+            if mba ~= mbb then return mba > mbb end
+            return number(a.cpu, 0) > number(b.cpu, 0)
+        end
+        local ca, cb = number(a.cpu, 0), number(b.cpu, 0)
+        if ca ~= cb then return ca > cb end
+        return number(a.mem_mb, number(a.mem, 0)) > number(b.mem_mb, number(b.mem, 0))
+    end)
+    local prs = {}
+    for i, p in ipairs(sorted) do
+        if i > 10 then break end
+        prs[i] = {
+            name = tostring(p.n or ""),
+            cpu = clamp((p.cpu or 0) / 100, 0, 1),
+            cpu_txt = string.format("%.1f%%", p.cpu or 0),
+            mem = clamp((p.mem or 0) / 100, 0, 1),
+            mem_txt = string.format("%.1f%%", p.mem or 0),
+            mem_mb = format_mb(p.mem_mb),
+        }
+    end
+    model.sys_procs = prs
+end
+
+local function apply_net_procs()
+    local sort_tx = math.floor(number(fact.sys_net_sort, 0)) == 1
+    local sorted = {}
+    for _, p in ipairs(last_raw_net_procs) do sorted[#sorted + 1] = p end
+    table.sort(sorted, function(a, b)
+        if sort_tx then
+            local ta, tb = number(a.tx, 0), number(b.tx, 0)
+            if ta ~= tb then return ta > tb end
+            local tta, ttb = number(a.tx_tot, 0), number(b.tx_tot, 0)
+            if tta ~= ttb then return tta > ttb end
+            return number(a.rx, 0) > number(b.rx, 0)
+        end
+        local ra, rb = number(a.rx, 0), number(b.rx, 0)
+        if ra ~= rb then return ra > rb end
+        local rta, rtb = number(a.rx_tot, 0), number(b.rx_tot, 0)
+        if rta ~= rtb then return rta > rtb end
+        return number(a.tx, 0) > number(b.tx, 0)
+    end)
+    local mx_rx, mx_tx = 1024, 1024
+    for i, p in ipairs(sorted) do
+        if i > 10 then break end
+        mx_rx = math.max(mx_rx, number(p.rx, 0))
+        mx_tx = math.max(mx_tx, number(p.tx, 0))
+    end
+    local rows = {}
+    for i, p in ipairs(sorted) do
+        if i > 10 then break end
+        local rx = math.max(0, number(p.rx, 0))
+        local tx = math.max(0, number(p.tx, 0))
+        rows[i] = {
+            name = tostring(p.n or ""),
+            rx = rx > 0 and clamp(rx / mx_rx, 0.03, 1) or 0,
+            rx_txt = rate(rx),
+            tx = tx > 0 and clamp(tx / mx_tx, 0.03, 1) or 0,
+            tx_txt = rate(tx),
+            rx_active = rx > 0,
+            tx_active = tx > 0,
+        }
+    end
+    model.sys_net_procs = rows
+end
+
 local function on_sys_line(line)
     local ok, d = pcall(json.decode, line)
     if not ok or type(d) ~= "table" or not d.cpu then return end
@@ -151,9 +235,21 @@ local function on_sys_line(line)
     fact.sys_cache = clamp((m.cache or 0) / mt, 0, 1)
     text.sys_mem_pct = string.format("%d%%", math.floor(fact.sys_mem * 100 + 0.5))
 
+    local g = d.gpu
+    if not is_lite or g ~= nil or truthy(fact.bar_show_gpu) then
+        fact.sys_gpu_on = g ~= nil
+        if g then
+            fact.sys_gpu = clamp((g.util or 0) / 100, 0, 1)
+            text.sys_gpu_txt = string.format("%d%%", math.floor((g.util or 0) + 0.5))
+        else
+            fact.sys_gpu = 0
+            text.sys_gpu_txt = "—"
+        end
+    end
+
     local nt = d.net or {}
-    local rx = number(nt.rx, 0)
-    local tx = number(nt.tx, 0)
+    local rx = number(nt.app_rx, number(nt.rx, 0))
+    local tx = number(nt.app_tx, number(nt.tx, 0))
     text.bar_rx_txt = compact_rate(rx)
     text.bar_tx_txt = compact_rate(tx)
     fact.bar_rx_act = clamp(math.log(1 + rx / 1024) / math.log(1 + 4096), 0, 1)
@@ -192,14 +288,10 @@ local function on_sys_line(line)
     text.sys_mem_free = kb(m.free)
     text.sys_swap_txt = (m.swap_total or 0) > 0 and (kb(m.swap_used) .. " of " .. kb(m.swap_total)) or "none"
 
-    local g = d.gpu
-    fact.sys_gpu_on = g ~= nil
     if g then
-        fact.sys_gpu = clamp((g.util or 0) / 100, 0, 1)
         fact.sys_vram = (g.mem_total or 0) > 0 and clamp((g.mem_used or 0) / g.mem_total, 0, 1) or 0
         fact.sys_pw = (g.power_max or 0) > 0 and clamp((g.power or 0) / g.power_max, 0, 1) or 0
         text.sys_gpu_name = g.name or ""
-        text.sys_gpu_txt = string.format("%d%%", math.floor((g.util or 0) + 0.5))
         text.sys_gpu_vram = (g.mem_total or 0) > 0 and string.format("%.1f / %.1f GB", (g.mem_used or 0) / 1024, g.mem_total / 1024) or ""
         text.sys_gpu_power = (g.power_max or 0) > 0 and string.format("%.0f / %.0f W", g.power or 0, g.power_max) or "—"
         text.sys_gpu_temp = g.temp and string.format("%d°C", math.floor(g.temp + 0.5)) or "—"
@@ -238,28 +330,9 @@ local function on_sys_line(line)
     text.sys_fans = #fans > 0 and table.concat(fans, "   ·   ") or ""
 
     last_raw_procs = d.procs or {}
-    local sort_mem = math.floor(number(fact.sys_proc_sort, 0)) == 1
-    local sorted = {}
-    for _, p in ipairs(last_raw_procs) do sorted[#sorted + 1] = p end
-    table.sort(sorted, function(a, b)
-        if sort_mem then
-            local ma, mb = number(a.mem, 0), number(b.mem, 0)
-            if ma ~= mb then return ma > mb end
-            return number(a.cpu, 0) > number(b.cpu, 0)
-        end
-        local ca, cb = number(a.cpu, 0), number(b.cpu, 0)
-        if ca ~= cb then return ca > cb end
-        return number(a.mem, 0) > number(b.mem, 0)
-    end)
-    local prs = {}
-    for i, p in ipairs(sorted) do
-        if i > 6 then break end
-        prs[i] = { name = p.n, cpu = clamp((p.cpu or 0) / 100, 0, 1),
-            cpu_txt = string.format("%.1f%%", p.cpu or 0),
-            mem = clamp((p.mem or 0) / 100, 0, 1),
-            mem_txt = string.format("%.1f%%", p.mem or 0) }
-    end
-    model.sys_procs = prs
+    apply_procs()
+    last_raw_net_procs = d.net_procs or {}
+    apply_net_procs()
 
     hist[#hist + 1] = { cpu = clamp(total / 100, 0, 1), mem = fact.sys_mem,
         gpu = g and clamp((g.util or 0) / 100, 0, 1) or 0,
@@ -309,7 +382,7 @@ local function on_sys_line(line)
 end
 
 local function bar_mon_wanted()
-    return truthy(fact.bar_show_cpu) or truthy(fact.bar_show_mem) or truthy(fact.bar_show_net)
+    return truthy(fact.bar_show_cpu) or truthy(fact.bar_show_mem) or truthy(fact.bar_show_gpu) or truthy(fact.bar_show_net)
 end
 
 local function stop_sys()
@@ -335,7 +408,14 @@ local function refresh_sys()
     end
     local root = root_of() or ""
     local path = root ~= "" and (root .. "/bin/pleamar-sysmon") or "pleamar-sysmon"
-    local cmd = want == "lite" and (shq(path) .. " --lite") or shq(path)
+    local cmd
+    if want == "lite" then
+        cmd = shq(path) .. " --lite"
+            .. (truthy(fact.bar_show_gpu) and " --gpu" or "")
+            .. (truthy(fact.bar_show_net) and " --net" or "")
+    else
+        cmd = shq(path)
+    end
     if want == proc_mode and cmd == proc_cmd and proc then return end
     stop_sys()
     if want == "lite" then fact.sys_ready = false end
@@ -460,6 +540,15 @@ local function calendar_fallback(ft, today)
     end
     model.ct_days = cells
     model.ct_countdown = {}
+    fact.desk_cd_has = false
+    fact.desk_cd_total = 0
+    text.desk_cd_title = ""
+    text.desk_cd_num = ""
+    text.desk_cd_date = ""
+    text.desk_cd_badge = ""
+    text.desk_cd_status = ""
+    text.desk_cd_count_txt = ""
+    model.desk_cd_list = {}
     text.ct_countdown_title = (ft.year == today.year and ft.month == today.month)
         and "本月倒计时" or string.format("%d月倒计时", ft.month)
     text.ct_header_date = string.format("%d年%d月%d日", today.year, today.month, today.day)
@@ -539,6 +628,61 @@ local function apply_calendar(d)
     else
         bar_cd_title, bar_cd_days_txt, bar_cd_days = "", "", 9999
     end
+    local ups = type(d.upcoming) == "table" and d.upcoming or {}
+    local up_total = math.floor(number(d.upcoming_total, #ups))
+    if #ups > 0 and type(ups[1]) == "table" and tostring(ups[1].title or "") ~= "" then
+        local h = ups[1]
+        local d0 = math.floor(number(h.days, 0))
+        fact.desk_cd_has = true
+        fact.desk_cd_days = d0
+        fact.desk_cd_prog = clamp(number(h.progress, 1 - d0 / 365), 0, 1)
+        fact.desk_cd_total = up_total
+        text.desk_cd_title = tostring(h.title or "")
+        text.desk_cd_num = d0 == 0 and "今天" or tostring(d0)
+        local dt_s = tostring(h.full_date or h.date or "")
+        local wd_s = tostring(h.weekday or "")
+        text.desk_cd_date = (wd_s ~= "" and (dt_s .. " · " .. wd_s) or dt_s)
+        text.desk_cd_badge = tostring(h.badge or (tostring(h.calendar or "") == "lunar" and "农历" or "公历"))
+        if d0 == 0 then
+            text.desk_cd_status = "就是今天 · 别忘了庆祝"
+        elseif d0 <= 7 then
+            text.desk_cd_status = string.format("即将到来 · 剩余 %d 天", d0)
+        elseif d0 <= 30 then
+            text.desk_cd_status = string.format("本月临近 · 还有 %d 天", d0)
+        else
+            text.desk_cd_status = string.format("年度倒计时 · 还有 %d 天", d0)
+        end
+        text.desk_cd_count_txt = string.format("共 %d 项", math.max(up_total, #ups))
+        local rest = {}
+        for i = 2, math.min(#ups, 4) do
+            local r = ups[i]
+            if type(r) == "table" then
+                local rd = math.floor(number(r.days, 0))
+                local rdt = tostring(r.full_date or r.date or "")
+                local rbg = tostring(r.badge or "")
+                rest[#rest + 1] = {
+                    title = tostring(r.title or ""),
+                    sub = (rbg ~= "" and (rdt .. " · " .. rbg) or rdt),
+                    days_txt = rd == 0 and "今天" or (tostring(rd) .. " 天"),
+                    days = rd,
+                    prog = clamp(number(r.progress, 1 - rd / 365), 0, 1),
+                }
+            end
+        end
+        model.desk_cd_list = rest
+    else
+        fact.desk_cd_has = false
+        fact.desk_cd_days = 0
+        fact.desk_cd_prog = 0
+        fact.desk_cd_total = 0
+        text.desk_cd_title = ""
+        text.desk_cd_num = ""
+        text.desk_cd_date = ""
+        text.desk_cd_badge = ""
+        text.desk_cd_status = ""
+        text.desk_cd_count_txt = ""
+        model.desk_cd_list = {}
+    end
     refresh_bar_date()
     local progress = tonumber(td.month_progress)
     if progress == nil then
@@ -593,13 +737,13 @@ local function update_wx_sky()
     fact.wx_moon = ((now_sec - 947182440) / 86400 / 29.53058867) % 1
 end
 
-local function refresh_weather()
+local function refresh_weather(force_refresh)
     weather_seq = weather_seq + 1
     local seq = weather_seq
     local root = root_of and root_of() or ""
     local path = root ~= "" and (root .. "/bin/pleamar-weather") or "pleamar-weather"
     local city = tostring(text.weather_city or "")
-    local cmd = shq(path) .. " --city " .. shq(city)
+    local cmd = shq(path) .. " --city " .. shq(city) .. (force_refresh and " --refresh" or "")
     run("sh", { "-c", cmd }, function(out, code)
         if seq ~= weather_seq then return end
         local ok, d = pcall(json.decode, out or "")
@@ -630,8 +774,25 @@ local function refresh_weather()
         text.wx_feels = "体感 " .. tostring(d.feels or "--") .. "°"
         text.wx_hi = "H " .. tostring(d.hi or "--") .. "°"
         text.wx_lo = "L " .. tostring(d.lo or "--") .. "°"
+        text.wx_hi_cn = tostring(d.hi or "--") .. "°"
+        text.wx_lo_cn = tostring(d.lo or "--") .. "°"
         text.wx_humidity = tostring(d.humidity or "--")
         text.wx_wind = tostring(d.wind or "--")
+        text.wx_wind_cn = tostring(d.wind_cn or d.wind or "--")
+        text.wx_wind_gust = tostring(d.wind_gust or "--")
+        text.wx_pressure = tostring(d.pressure or "--")
+        text.wx_cloud = tostring(d.cloud or "--")
+        text.wx_dew = tostring(d.dew or "--")
+        text.wx_vis = tostring(d.vis or "--")
+        text.wx_uv_txt = tostring(d.uv_txt or "--")
+        text.wx_pop = tostring(d.pop or "--")
+        text.wx_precip = tostring(d.precip or "0 mm")
+        fact.wx_aqi = math.floor(number(d.aqi, -1))
+        text.wx_aqi_txt = tostring(d.aqi_txt or "--")
+        text.wx_pm25_txt = tostring(d.pm25_txt or "--")
+        text.wx_sunrise_txt = tostring(d.sunrise_txt or "06:00")
+        text.wx_sunset_txt = tostring(d.sunset_txt or "18:00")
+        text.wx_daylight_txt = tostring(d.daylight_txt or "--")
         text.wx_updated = d.updated and ("更新 " .. tostring(d.updated)) or ""
         text.wx_status = tostring(d.error or "")
         fact.wx_kind = math.floor(clamp(number(d.kind, 0), 0, 6))
@@ -680,6 +841,8 @@ local function refresh_weather()
             if i > 4 then break end
             days[i] = {
                 day = tostring(w.day or ""),
+                day_cn = tostring(w.day_cn or w.day or ""),
+                date_md = tostring(w.date_md or ""),
                 icon = tostring(w.icon or "·"),
                 hi = tostring(w.hi or ""),
                 lo = tostring(w.lo or ""),
@@ -687,6 +850,10 @@ local function refresh_weather()
                 desc = tostring(w.desc or ""),
                 hi_n = number(w.hi_n, 20),
                 lo_n = number(w.lo_n, 10),
+                pop = tostring(w.pop or "0%"),
+                pop_n = math.floor(clamp(number(w.pop_n, 0), 0, 100)),
+                uv = tostring(w.uv or "--"),
+                wind = tostring(w.wind or "--"),
             }
         end
         model.wx_daily = days
@@ -812,6 +979,7 @@ local function open(tab)
     fact.panel_open = false
     fact.launch_open = false
     fact.nt_center = false
+    fact.todo_open = false
     set_tab(n)
     fact.center_sys_scroll = 0
     fact.center_open = true
@@ -849,7 +1017,10 @@ function M.start(root_getter)
     on("center_close", close)
     on("ipc_open_center", function(tab) open(tab) end)
     on("weather_apply", function()
-        after(80, refresh_weather)
+        after(80, function() refresh_weather(true) end)
+    end)
+    on("desk_wx_refresh", function()
+        refresh_weather(true)
     end)
     on("center_power_ask", function(k)
         local v = math.floor(number(k, -1))
@@ -921,7 +1092,7 @@ function M.start(root_getter)
     end)
 
     on("center_scroll", function(d)
-        fact.center_sys_scroll = clamp(number(fact.center_sys_scroll, 0) - number(d, 0), 0, 500)
+        fact.center_sys_scroll = clamp(number(fact.center_sys_scroll, 0) - number(d, 0), 0, 1000)
     end)
     on("fact:center_tab", function(v)
         local n = math.floor(clamp(number(v, 0), 0, 6))
@@ -937,28 +1108,11 @@ function M.start(root_getter)
     end)
     on("fact:sys_proc_sort", function()
         if #last_raw_procs == 0 then return end
-        local sort_mem = math.floor(number(fact.sys_proc_sort, 0)) == 1
-        local sorted = {}
-        for _, p in ipairs(last_raw_procs) do sorted[#sorted + 1] = p end
-        table.sort(sorted, function(a, b)
-            if sort_mem then
-                local ma, mb = number(a.mem, 0), number(b.mem, 0)
-                if ma ~= mb then return ma > mb end
-                return number(a.cpu, 0) > number(b.cpu, 0)
-            end
-            local ca, cb = number(a.cpu, 0), number(b.cpu, 0)
-            if ca ~= cb then return ca > cb end
-            return number(a.mem, 0) > number(b.mem, 0)
-        end)
-        local prs = {}
-        for i, p in ipairs(sorted) do
-            if i > 6 then break end
-            prs[i] = { name = p.n, cpu = clamp((p.cpu or 0) / 100, 0, 1),
-                cpu_txt = string.format("%.1f%%", p.cpu or 0),
-                mem = clamp((p.mem or 0) / 100, 0, 1),
-                mem_txt = string.format("%.1f%%", p.mem or 0) }
-        end
-        model.sys_procs = prs
+        apply_procs()
+    end)
+    on("fact:sys_net_sort", function()
+        if #last_raw_net_procs == 0 then return end
+        apply_net_procs()
     end)
 
     on("center_power_exec", function(k)
@@ -1338,10 +1492,10 @@ function M.start(root_getter)
         end
     end)
     every(60000, function()
-        if truthy(fact.center_open) then update_wx_sky() end
+        if truthy(fact.center_open) or truthy(fact.desk_wx_on) then update_wx_sky() end
     end)
     every(900000, function()
-        if truthy(fact.center_open) then refresh_weather() end
+        if truthy(fact.center_open) or truthy(fact.desk_wx_on) then refresh_weather(false) end
     end)
     every(30000, function()
         local ymd = os.date("%Y-%m-%d")
@@ -1357,6 +1511,7 @@ function M.start(root_getter)
     bar_last_ymd = os.date("%Y-%m-%d")
     refresh_bar_date()
     calendar()
+    refresh_weather(false)
     refresh_audio_outputs()
     refresh_sys()
 end
@@ -1369,10 +1524,15 @@ function M.refresh_sys()
     refresh_sys()
 end
 
+function M.refresh_weather(force)
+    refresh_weather(force)
+end
+
 function M.refresh_root()
     --  The first calendar() runs before PLEAMAR_SHELL_ROOT is known, so it
     --  falls back to a lunar-less grid.  Reload it once the root arrives.
     calendar()
+    refresh_weather(false)
     refresh_sys()
 end
 
