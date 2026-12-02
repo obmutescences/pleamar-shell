@@ -451,7 +451,7 @@ part CenterPanel {
     zone box ct_shield { from: 0, 0; size: 1120, 720; active: center_open; label: "Centre panel" }
     on press ct_shield { center_open = center_open }
     clip inset 0 box { from: 0, 0; size: 1120, 720; corner: 26 }
-    PanelBackdrop(0, 0, 1120, 720, 26)
+    PanelBackdrop(0, 0, 1120, 720, 26, ct.px, notch_clock_h)
 
     //  ── Header: Clock + 60s Tick Bar + Dual-Edge Jelly Tab Bar ──────────
     group {
@@ -686,7 +686,7 @@ part CenterPanel {
                     let sky_pack = clamp(wx_wind_n / 30, 0, 1) * wx_wdir
                     shader ct_sky {
                         at: 577, 401; size: 506, 272
-                        values: sk_cl, sk_rn, sk_sn, floor(clamp(sk_fg, 0, 1) * 999) + clamp(sk_st, 0, 0.999), ct_sky_t, sk_dl, floor(clamp(sk_sun, 0, 1) * 1000) + clamp(wx_moon, 0, 0.999), sky_pack
+                        values: floor(clamp(sk_cl, 0, 1) * 999) * 10 + if(pointer.x - ct.px - 577 >= 0 and pointer.x - ct.px - 577 <= 506 and pointer.y - notch_clock_h - 401 >= 0 and pointer.y - notch_clock_h - 401 <= 272, 1 + clamp((pointer.x - ct.px - 577) / 506, 0.0001, 0.9998), 0), floor(clamp(sk_rn, 0, 1) * 999) * 2 + if(pointer.x - ct.px - 577 >= 0 and pointer.x - ct.px - 577 <= 506 and pointer.y - notch_clock_h - 401 >= 0 and pointer.y - notch_clock_h - 401 <= 272, clamp((pointer.y - notch_clock_h - 401) / 272, 0.0001, 0.9998), 0), sk_sn, floor(clamp(sk_fg, 0, 1) * 999) + clamp(sk_st, 0, 0.999), ct_sky_t, sk_dl, floor(clamp(sk_sun, 0, 1) * 1000) + clamp(wx_moon, 0, 0.999), sky_pack
                         colors: ct.primary, ink
                         opacity: 76%
                     }

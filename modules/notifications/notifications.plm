@@ -45,11 +45,11 @@ part Notifications {
 
     //  Shared 420×160 toast card body used by both the floating Drift surface
     //  and the top-bar docked drawer in NotchFrame.
-    component NotificationToastCard(docked: bool) {
+    component NotificationToastCard(docked: bool, tx: number = -1, ty: number = -1, tsc: number = 1) {
         measure title_m
         group {
             show: not docked
-            PanelBackdrop(0, 0, 420, 160, 24)
+            PanelBackdrop(0, 0, 420, 160, 24, tx, ty, tsc)
         }
         body {
             show: not docked and not glass_frost_auto
@@ -199,7 +199,7 @@ part Notifications {
             group {
                 scale: 0.7
                 pivot: 0, 0
-                NotificationToastCard(false)
+                NotificationToastCard(false, nt.x, nt.y, 0.7)
             }
         }
         }
@@ -212,7 +212,7 @@ part Notifications {
         on press nt_center_shield { nt_center = nt_center }
 
         clip inset 0 box { from: 0, 6; size: 480, 644; corner: 26 }
-        PanelBackdrop(0, 6, 480, 644, 26)
+        PanelBackdrop(0, 6, 480, 644, 26, screen.width / 2 - 240, notch_clock_h)
 
         text "NOTIFICATIONS" { at: 28, 36; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
         text number(nt_unread, 0, "") { at: 452, 36; anchor: right center; size: 13; weight: 700; color: aqua; family: "Space Grotesk" }

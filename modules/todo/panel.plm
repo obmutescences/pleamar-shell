@@ -126,7 +126,7 @@ part TodoPanel {
     on press td_shield { todo_open = todo_open }
 
     clip inset 0 box { from: 0, 0; size: td.w, td.h; corner: 26 }
-    PanelBackdrop(0, 0, td.w, td.h, 26)
+    PanelBackdrop(0, 0, td.w, td.h, 26, screen.width / 2 - td.w / 2, notch_clock_h)
 
     //  ── Header Row (no top divider line, matching other panels) ───────────
     ellipse { at: 28, 26; radius: 3.2; color: primary; opacity: 100% }

@@ -398,7 +398,7 @@ part ConfigPanel {
     zone box cp_shield { from: 0, 0; size: 860, 820; active: panel_open; label: "Settings" }
     on press cp_shield { panel_open = panel_open }
     clip inset 0 box { from: 0, 0; size: 860, 820; corner: 26 }
-    PanelBackdrop(0, 0, 860, 820, 26)
+    PanelBackdrop(0, 0, 860, 820, 26, cp.sx, notch_clock_h)
 
     //  ── Header (28..832) + Ratchet Gear + Breadcrumb ────────────────────
     group {

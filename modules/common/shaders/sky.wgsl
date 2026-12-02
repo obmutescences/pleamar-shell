@@ -89,8 +89,18 @@ fn shade(s: Shader) -> vec4<f32> {
     let t = s.b.x;
     let pi = 3.14159265;
 
-    let cl = clamp(s.a.x, 0.0, 1.0);
-    let rn = clamp(s.a.y, 0.0, 1.0);
+    let pack_cl = max(s.a.x, 0.0);
+    let cl_i = floor((pack_cl + 0.25) / 10.0);
+    let cl = clamp(cl_i / 999.0, 0.0, 1.0);
+    let sky_rem = pack_cl - cl_i * 10.0;
+    let ptr_on = select(0.0, 1.0, sky_rem > 0.5);
+    let pu = clamp(sky_rem - 1.0, 0.0, 1.0);
+
+    let pack_rn = max(s.a.y, 0.0);
+    let rn_i = floor(pack_rn * 0.5 + 0.00005);
+    let rn = clamp(rn_i / 999.0, 0.0, 1.0);
+    let pv = clamp(pack_rn - rn_i * 2.0, 0.0, 1.0);
+
     let sn = clamp(s.a.z, 0.0, 1.0);
     let fg = clamp(floor(s.a.w) / 999.0, 0.0, 1.0);
     let st = clamp(fract(s.a.w), 0.0, 1.0);
@@ -102,7 +112,7 @@ fn shade(s: Shader) -> vec4<f32> {
     let drift = wsign * (0.010 + 0.05 * windq);
     let unit = max(H / 260.0, 0.65);
 
-    let par = (s.pointer - s.size * 0.5) / max(s.size, vec2<f32>(1.0)) * s.hovered;
+    let par = (vec2<f32>(pu, pv) - vec2<f32>(0.5, 0.5)) * ptr_on;
 
     // ── Sky colour ──
     let golden = clamp(max(dl * (1.0 - smoothstep(0.02, 0.22, min(sunp, 1.0 - sunp))), 1.25 * (1.0 - abs(2.0 * dl - 1.0))), 0.0, 1.0);

@@ -4,11 +4,11 @@
 //    1 · Ripples  : 3D normal-lit concentric pond ripples + wave interference
 //    2 · Droplets : 3D crystal water beads sliding down glass with dew & trails
 //
-//  s.a: x = style (0 caustics, 1 ripples, 2 droplets)
+//  s.a: x = packed style (0/10/20) + active (0/1) + local pointer u (0..1)
 //       y = strength (0..1)
 //       z = speed (0..2, 0 under reduced motion)
 //       w = color_mix (0 primary -> 0.5 duet -> 1 secondary)
-//  s.b: x = pointer_ripple (0..1)
+//  s.b: x = packed pointer_ripple (pct * 2) + local pointer v (0..1)
 //       y = detail 1 (caustic scale 0.4..2 | ripple rate 0.2..2 | drop size 0.5..1.8)
 //       z = detail 2 (caustic sharp 0..1   | ripple rings 0..1  | drop density 0..1)
 //       w = detail 3 (caustic rings 0..1   | ripple gloss 0..1  | drop trails 0..1)
@@ -253,10 +253,19 @@ fn shade(s: Shader) -> vec4<f32> {
         return vec4<f32>(0.0, 0.0, 0.0, 0.0);
     }
 
-    let style = s.a.x;
+    let pack_s = max(s.a.x, 0.0);
+    let style = floor((pack_s + 0.25) / 10.0);
+    let rem_s = pack_s - style * 10.0;
+    let ptr_on = select(0.0, 1.0, rem_s > 0.5);
+    let pu = clamp(rem_s - 1.0, 0.0, 1.0);
+
     let speed = clamp(s.a.z, 0.0, 2.0);
     let cmix = clamp(s.a.w, 0.0, 1.0);
-    let ptr_amt = clamp(s.b.x, 0.0, 1.0);
+
+    let pack_p = max(s.b.x, 0.0);
+    let ptr_pct = floor(pack_p * 0.5 + 0.00005);
+    let ptr_amt = clamp(ptr_pct / 100.0, 0.0, 1.0);
+    let pv = clamp(pack_p - ptr_pct * 2.0, 0.0, 1.0);
 
     let uv = s.uv;
     let aspect = s.size.x / max(s.size.y, 1.0);
@@ -264,22 +273,23 @@ fn shade(s: Shader) -> vec4<f32> {
     let c_pri = s.color.rgb;
     let c_sec = s.color2.rgb;
 
-    //  Shared cursor distance & ripple data
+    //  Shared cursor distance & ripple data (true panel-local coords; immune to parent move/scale)
     var ptr_dp = vec2<f32>(0.0, 0.0);
     var ptr_d = 10.0;
     var ptr_disp = vec2<f32>(0.0, 0.0);
     var ptr_glint = 0.0;
     var ptr_halo = 0.0;
-    if (ptr_amt > 0.005 && s.hovered > 0.01) {
-        ptr_dp = (s.pos - s.pointer) / max(s.size.y, 1.0);
+    if (ptr_amt > 0.005 && ptr_on > 0.01) {
+        let d_uv = uv - vec2<f32>(pu, pv);
+        ptr_dp = vec2<f32>(d_uv.x * aspect, d_uv.y);
         ptr_d = length(ptr_dp);
-        let fall = exp(-ptr_d * 4.4) * s.hovered * ptr_amt;
+        let fall = exp(-ptr_d * 4.4) * ptr_on * ptr_amt;
         var dir = vec2<f32>(0.0, 0.0);
         if (ptr_d > 0.0005) { dir = ptr_dp / ptr_d; }
         let wave_p = sin(ptr_d * 32.0 - t * 4.4);
         ptr_disp = dir * wave_p * fall * 0.14;
         ptr_glint = pow(max(0.0, wave_p * 0.5 + 0.5), 2.6) * fall;
-        ptr_halo = exp(-ptr_d * ptr_d * 14.0) * s.hovered * ptr_amt;
+        ptr_halo = exp(-ptr_d * ptr_d * 14.0) * ptr_on * ptr_amt;
     }
 
     var col = vec3<f32>(0.0, 0.0, 0.0);
@@ -360,8 +370,8 @@ fn shade(s: Shader) -> vec4<f32> {
         let splash = w1.w + w2.w + w3.w + (w4.w + w5.w) * g4 + (w6.w + w7.w) * g6;
 
         //  Interactive pointer emits physical concentric interference ripples too!
-        if (ptr_amt > 0.005 && s.hovered > 0.01) {
-            let p_fall = exp(-ptr_d * 5.2) * s.hovered * ptr_amt;
+        if (ptr_amt > 0.005 && ptr_on > 0.01) {
+            let p_fall = exp(-ptr_d * 5.2) * ptr_on * ptr_amt;
             var p_dir = vec2<f32>(0.0, 0.0);
             if (ptr_d > 0.0004) { p_dir = ptr_dp / ptr_d; }
             let p_dh = cos(ptr_d * 46.0 - t * 5.5) * p_fall * 0.72;
@@ -450,8 +460,8 @@ fn shade(s: Shader) -> vec4<f32> {
         let n3 = normalize(vec3<f32>(n2.x, n2.y, nz));
 
         var l_spec = normalize(vec3<f32>(-0.52, -0.66, 0.54));
-        if (ptr_amt > 0.005 && s.hovered > 0.01) {
-            let p_shift = clamp(-ptr_dp * 1.4, vec2<f32>(-0.6, -0.6), vec2<f32>(0.6, 0.6)) * s.hovered * ptr_amt;
+        if (ptr_amt > 0.005 && ptr_on > 0.01) {
+            let p_shift = clamp(-ptr_dp * 1.4, vec2<f32>(-0.6, -0.6), vec2<f32>(0.6, 0.6)) * ptr_on * ptr_amt;
             l_spec = normalize(vec3<f32>(-0.52 + p_shift.x, -0.66 + p_shift.y, 0.54));
         }
         let h_spec = normalize(l_spec + vec3<f32>(0.0, 0.0, 1.0));

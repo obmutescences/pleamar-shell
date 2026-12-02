@@ -13,7 +13,7 @@ part Launcher {
     on press la_shield { focus query }
 
     clip inset 0 box { from: la.x, la.top; size: la.w, la.h; corner: 24 }
-    PanelBackdrop(la.x, la.top, la.w, la.h, 24)
+    PanelBackdrop(la.x, la.top, la.w, la.h, 24, screen.width / 2 - la.w / 2, notch_clock_h)
 
     text "SEARCH" { at: la.x + 20, la.top + 24; anchor: left center; size: 10; weight: 700; color: faint; opacity: 70%; family: "Space Grotesk" }
     text la_mode { at: la.x + la.w - 20, la.top + 24; anchor: right center; size: 11; weight: 700; color: aqua; family: "Space Grotesk" }
