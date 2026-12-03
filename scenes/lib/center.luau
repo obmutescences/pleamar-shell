@@ -1029,20 +1029,40 @@ function M.start(root_getter)
     on("center_power_cancel", function()
         fact.center_power_confirm = -1
     end)
-    on("center_power_do", function()
-        local v = math.floor(number(fact.center_power_confirm, -1))
-        fact.center_power_confirm = -1
-        if v < 0 or v > 2 then return end
+    local function exec_power_action(v)
         close()
-        local svc = v == 0 and "session.logout" or (v == 1 and "session.reboot" or "session.poweroff")
+        if v == 0 then
+            --  Prefer compositor-native quit on niri so niri.service exits
+            --  cleanly, niri-session runs niri-shutdown.target, and SDDM
+            --  returns to the greeter.  Calling session.logout first uses
+            --  `loginctl terminate-session`, which kills session-*.scope and
+            --  revokes DRM while leaving user-level niri.service frozen.
+            local quit_cmd = 'niri msg action quit --skip-confirmation 2>/dev/null && exit 0; '
+                .. 'for s in "/run/user/$(id -u)"/niri."${WAYLAND_DISPLAY:-*}".*.sock "/run/user/$(id -u)"/niri.*.sock; do '
+                .. '[ -S "$s" ] && NIRI_SOCKET="$s" niri msg action quit --skip-confirmation 2>/dev/null && exit 0; '
+                .. 'done; exit 1'
+            run("sh", { "-c", quit_cmd }, function(_, code)
+                if code ~= 0 then
+                    local ok = pcall(sys.call, "session.logout")
+                    if not ok then log("power action failed: logout") end
+                end
+            end)
+            return
+        end
+        local svc = v == 1 and "session.reboot" or "session.poweroff"
         local ok = pcall(sys.call, svc)
         if ok then return end
-        local cmd = v == 0 and "niri msg action quit --skip-confirmation"
-            or v == 1 and "systemctl reboot --no-block"
+        local cmd = v == 1 and "systemctl reboot --no-block"
             or "systemctl poweroff --no-block"
         run("sh", { "-c", cmd }, function(_, code)
             if code ~= 0 then log("power action failed: " .. cmd) end
         end)
+    end
+    on("center_power_do", function()
+        local v = math.floor(number(fact.center_power_confirm, -1))
+        fact.center_power_confirm = -1
+        if v < 0 or v > 2 then return end
+        exec_power_action(v)
     end)
 
     on("center_key_digit", function(n)
@@ -1119,16 +1139,7 @@ function M.start(root_getter)
         local v = math.floor(number(k, -1))
         if v < 0 or v > 2 then return end
         after(220, function()
-            close()
-            local svc = v == 0 and "session.logout" or (v == 1 and "session.reboot" or "session.poweroff")
-            local ok = pcall(sys.call, svc)
-            if ok then return end
-            local cmd = v == 0 and "niri msg action quit --skip-confirmation"
-                or v == 1 and "systemctl reboot --no-block"
-                or "systemctl poweroff --no-block"
-            run("sh", { "-c", cmd }, function(_, code)
-                if code ~= 0 then log("power action failed: " .. cmd) end
-            end)
+            exec_power_action(v)
         end)
     end)
 
