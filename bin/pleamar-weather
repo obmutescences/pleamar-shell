@@ -165,15 +165,20 @@ def fmt_duration_cn(secs):
     return f"{h}时{m:02d}分"
 
 
-def run_curl(url, timeout=12):
-    try:
-        proc = subprocess.run(
-            ["curl", "-fsSL", "-A", USER_AGENT, "--max-time", str(timeout), url],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=timeout + 2,
-        )
-        return proc.stdout if proc.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError):
-        return None
+def run_curl(url, timeout=12, retries=1):
+    for attempt in range(max(1, retries)):
+        try:
+            proc = subprocess.run(
+                ["curl", "-fsSL", "-A", USER_AGENT, "--max-time", str(timeout), url],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=timeout + 2,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                return proc.stdout
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if attempt + 1 < retries:
+            time.sleep(0.5)
+    return None
 
 
 def read_json(path):
@@ -208,6 +213,7 @@ def resolve_city(city):
         "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1"
         "&accept-language=" + quote("zh-CN") + "&q=" + quote(city),
         timeout=10,
+        retries=2,
     )
     if text:
         try:
@@ -275,7 +281,7 @@ def open_meteo(location):
           "uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,daylight_duration"
         + "&forecast_days=5&timezone=auto"
     )
-    text = run_curl(url, timeout=12)
+    text = run_curl(url, timeout=12, retries=2)
     if not text:
         return None
     try:
@@ -418,6 +424,7 @@ def open_meteo(location):
 
     return {
         "schema": SCHEMA_VERSION,
+        "source": "open-meteo",
         "configured": True,
         "ready": True,
         "city": location.get("city") or location.get("display") or "",
@@ -519,17 +526,23 @@ def wttr(city):
     daily_rows = []
     w_lows, w_highs = [], []
     for i, d in enumerate(weather[:4]):
-        date = d.get("date", "")
+        date = str(d.get("date") or "")
         dk = 4 if int(d.get("hourly", [{}])[0].get("weatherCode", 113)) >= 176 else 0
         hi_v = num_float(d.get("maxtempC"), 0.0)
         lo_v = num_float(d.get("mintempC"), 0.0)
         w_highs.append(hi_v)
         w_lows.append(lo_v)
-        day_cn = "今天" if i == 0 else ("明天" if i == 1 else ("后天" if i == 2 else date[-5:]))
+        try:
+            day_obj = datetime.fromisoformat(date).date()
+        except ValueError:
+            day_obj = None
+        wday = f"周{'一二三四五六日'[day_obj.weekday()]}" if day_obj else date[-5:]
+        day_cn = "今天" if i == 0 else ("明天" if i == 1 else ("后天" if i == 2 else wday))
+        date_md = f"{day_obj.month:02d}/{day_obj.day:02d}" if day_obj else (date[-5:].replace("-", "/") if len(date) >= 5 else "")
         daily_rows.append({
-            "day": "今天" if i == 0 else date[-5:],
+            "day": "今天" if i == 0 else wday,
             "day_cn": day_cn,
-            "date_md": date[-5:].replace("-", "/") if len(date) >= 5 else "",
+            "date_md": date_md,
             "icon": "☂" if dk == 4 else "☀",
             "hi": f"{round(hi_v)}°",
             "lo": f"{round(lo_v)}°",
@@ -547,6 +560,7 @@ def wttr(city):
     uv_val = num_float(current.get("uvIndex"), 0.0)
     return {
         "schema": SCHEMA_VERSION,
+        "source": "wttr",
         "configured": True,
         "ready": True,
         "city": city,
@@ -608,23 +622,43 @@ def main():
         return
 
     cached = read_json(WEATHER_CACHE)
-    if (not args.refresh) and isinstance(cached, dict) and cached.get("city_query") == city and cached.get("schema") == SCHEMA_VERSION:
-        if time.time() - cached.get("ts", 0) < 600 and cached.get("ready"):
-            cached.pop("city_query", None)
-            cached.pop("ts", None)
-            print(json.dumps(cached, ensure_ascii=False, separators=(",", ":")))
-            return
+    cache_ok = (
+        isinstance(cached, dict)
+        and cached.get("city_query") == city
+        and cached.get("schema") == SCHEMA_VERSION
+        and cached.get("ready")
+    )
+    cache_is_primary = cache_ok and cached.get("source") != "wttr" and len(cached.get("daily") or []) >= 4
+    cache_age = (time.time() - cached.get("ts", 0)) if cache_ok else float("inf")
+    # Primary Open-Meteo results stay cached for 10 min; degraded 3-day wttr
+    # fallback expires after 60 s so recovery to 4-day Open-Meteo is prompt.
+    cache_ttl = 600 if cache_is_primary else 60
+    if (not args.refresh) and cache_ok and cache_age < cache_ttl:
+        out = dict(cached)
+        out.pop("city_query", None)
+        out.pop("ts", None)
+        print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+        return
 
     location = resolve_city(city)
     result = open_meteo(location) if location else None
     if result is None:
+        # Avoid downgrading a recent (<1h) complete 4-day Open-Meteo cache to
+        # degraded 3-day wttr on transient background network hiccups.
+        if (not args.refresh) and cache_is_primary and cache_age < 3600:
+            out = dict(cached)
+            out.pop("city_query", None)
+            out.pop("ts", None)
+            print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+            return
         result = wttr(city)
     if result is None:
-        if isinstance(cached, dict) and cached.get("city_query") == city and cached.get("ready"):
-            cached.pop("city_query", None)
-            cached.pop("ts", None)
-            cached["error"] = "天气暂时不可用"
-            print(json.dumps(cached, ensure_ascii=False, separators=(",", ":")))
+        if cache_ok:
+            out = dict(cached)
+            out.pop("city_query", None)
+            out.pop("ts", None)
+            out["error"] = "天气暂时不可用"
+            print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
             return
         print(json.dumps({
             "schema": SCHEMA_VERSION,
