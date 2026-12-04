@@ -498,6 +498,8 @@ part Common {
 
     fact music_on = false
     fact quiet = true
+    fact screen_on = true
+    fact session_locked = false
     fact ready = false
     fact bands.0 = 0
     fact bands.1 = 0

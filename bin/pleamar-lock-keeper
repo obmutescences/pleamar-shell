@@ -103,6 +103,7 @@ scene_locked() {
 quick=0
 last_screen=""
 last_locked=false
+pushed_locked=""
 needs_lock=false
 ticks=0
 hang_misses=0
@@ -127,6 +128,7 @@ supervise_tick() {
     if dpms_on; then screen=true; else screen=false; fi
     if [[ "$screen" != "$last_screen" ]]; then
         "$bin" --say lockscreen "fact screen_on $screen" >/dev/null 2>&1 || true
+        "$bin" --say notches "fact screen_on $screen" >/dev/null 2>&1 || true
         last_screen="$screen"
     fi
     ticks=$((ticks + 1))
@@ -159,6 +161,10 @@ supervise_tick() {
                     fi
                 fi
             fi
+        fi
+        if [[ "$last_locked" != "$pushed_locked" ]]; then
+            "$bin" --say notches "fact session_locked $last_locked" >/dev/null 2>&1 || true
+            pushed_locked="$last_locked"
         fi
     fi
     return 0

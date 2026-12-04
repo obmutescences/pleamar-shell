@@ -400,6 +400,10 @@ end
 
 local function refresh_sys()
     if not root_of then return end
+    if not truthy(fact.screen_on) or truthy(fact.session_locked) then
+        stop_sys()
+        return
+    end
     local want = truthy(fact.center_open) and "full" or (bar_mon_wanted() and "lite" or nil)
     if not want then
         stop_sys()

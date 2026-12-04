@@ -1,7 +1,10 @@
 part NotchFrame {
     shader frame_wave = file "frame_wave.wgsl"
+    shader bar_capsule = file "bar_capsule.wgsl"
     prop nf_sec_ones = 1 ~quick
     prop nf_sec_tens = 1 ~quick
+    prop nf_cap_t = 0
+    spin nf_cap_t by if((nf_m_cpu or nf_m_mem) and screen_on and not session_locked and not motion.reduced, 1, 0)
     prop ap_p = 0 ~180ms
     follow ap_p = audio_pick_open
     measure nf_clk_m
@@ -48,8 +51,10 @@ part NotchFrame {
     let nf_date_w = nf_before_week_w + if(nf_sep2, 6, 0) + nf_w_w
     let nf_ring_r = clamp(nf_fs * 0.46, 6.8, 10.5)
     let nf_ring_w = clamp(nf_fs * 0.21, 2.8, 4.4) * nf_g_wt
-    let nf_w_cpu = if(nf_m_cpu, nf_ring_r * 2 + nf_ring_w + 5 + max(nf_cpu_m.width, nf_sub_fs * 2.2), 0)
-    let nf_w_mem = if(nf_m_mem, nf_ring_r * 2 + nf_ring_w + 5 + max(nf_mem_m.width, nf_sub_fs * 2.2), 0)
+    let nf_cap_w = clamp(nf_fs * 0.62, 9.5, 13.5)
+    let nf_cap_h = clamp(nf_fs * 1.12, 16, 24)
+    let nf_w_cpu = if(nf_m_cpu, nf_cap_w + 5 + max(nf_cpu_m.width, nf_sub_fs * 2.2), 0)
+    let nf_w_mem = if(nf_m_mem, nf_cap_w + 5 + max(nf_mem_m.width, nf_sub_fs * 2.2), 0)
     let nf_w_gpu = if(nf_m_gpu, nf_ring_r * 2 + nf_ring_w + 5 + max(nf_gpu_m.width, nf_sub_fs * 2.2), 0)
     let nf_w_net = if(nf_m_net, 12 + max(nf_rx_m.width, nf_sub_fs * 2.3) + 8 + 12 + max(nf_tx_m.width, nf_sub_fs * 2.3), 0)
     let nf_w_clk = nf_clk_w
@@ -109,7 +114,7 @@ part NotchFrame {
         reserve: 0
         level: top, overlay while panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift)
         open: true
-        rate: 90, 60 while music_frame_on and music_on, 60 while panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01, 15 while quiet
+        rate: 90, 60 while screen_on and not session_locked and music_frame_on and music_on, 60 while screen_on and not session_locked and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 15 while screen_on and not session_locked and quiet, 1 while not screen_on or session_locked
         keyboard: exclusive while launch_open or center_open or panel_open or nt_center or todo_open
 
         let nf.w = notch_frame.width
@@ -494,11 +499,11 @@ part NotchFrame {
         text bar_weekday_txt { at: nf.date_x + nf_before_week_w + if(nf_sep2, 6, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 500; color: azure; family: "Noto Sans CJK SC"; measure: nf_week_m; show: bar_has_weekday }
         //  Snap resets to 0 with ~0ms (not ~10ms): ultra-short non-zero springs
         //  (<=16ms) diverge to NaN under 1fps hidden-surface throttling, hiding the digit.
-        on change tick.second while bar_show_secs and not nf_glass_on and not motion.reduced {
+        on change tick.second while bar_show_secs and not nf_glass_on and not motion.reduced and screen_on and not session_locked {
             nf_sec_ones: 0 ~0ms
             nf_sec_ones: 1 ~190ms after 10ms
         }
-        on change floor(tick.second / 10) while bar_show_secs and not nf_glass_on and not motion.reduced {
+        on change floor(tick.second / 10) while bar_show_secs and not nf_glass_on and not motion.reduced and screen_on and not session_locked {
             nf_sec_tens: 0 ~0ms
             nf_sec_tens: 1 ~190ms after 10ms
         }
@@ -510,16 +515,39 @@ part NotchFrame {
         let nf.cpu_x = nf.bar_x0 + nf_pos_cpu
         let nf.mem_x = nf.bar_x0 + nf_pos_mem
         let nf.gpu_x = nf.bar_x0 + nf_pos_gpu
-        let nf.cpu_cx = nf.cpu_x + nf_ring_r + nf_ring_w / 2
-        let nf.mem_cx = nf.mem_x + nf_ring_r + nf_ring_w / 2
         let nf.gpu_cx = nf.gpu_x + nf_ring_r + nf_ring_w / 2
         let nf.cpu_col = mix(primary, alert, clamp((nf.cpu_u - 0.80) / 0.20, 0, 1))
         let nf.mem_col = mix(secondary, alert, clamp((nf.mem_u - 0.84) / 0.16, 0, 1))
         let nf.gpu_col = mix(primary, alert, clamp((nf.gpu_u - 0.80) / 0.20, 0, 1))
+        let nf.cap_glass = glass_on or nf_glass_on
+        let nf.cap_gl = if(glass_on, clamp(glass_mix / 100, 0.50, 1), nf.gm_gl)
+        let nf.cap_fr = if(nf_glass_on, nf.gm_fr, clamp(glass_frost / 100, 0, 1))
+        let nf.cap_hi = if(nf_glass_on, nf.gm_hi, clamp(0.75 + glass_highlight * 0.45, 0.60, 1.45))
+        let nf.cap_w = nf_cap_w
+        let nf.cap_h = min(nf_cap_h, max(14, nf.clock_h - 6))
+        let nf.cap_r = min(nf.cap_w, nf.cap_h) / 2
+        let nf.cap_y = nf.bar_cy - nf.cap_h / 2
+        let nf.cap_motion = if(motion.reduced, 0, 1)
+        let nf.cap_clk = mod(nf_cap_t, 62.83185307)
 
-        //  Unoccupied track: muted neutral translucent hollow glass rings.
+        //  Glass tube backing for CPU & Memory liquid capsules (only when Glass is enabled).
         body {
-            show: nf_glass_on and (nf_m_cpu or nf_m_mem or nf_m_gpu)
+            show: nf.cap_glass and (nf_m_cpu or nf_m_mem)
+            color: mix(deep, tint, 0.28)
+            glass: nf.cap_gl
+            lens: false
+            tint: 0.36
+            frost: nf.cap_fr * 0.45
+            rim: 58%
+            shine: 0, 0
+            opacity: 42%
+            box { from: nf.cpu_x + if(nf_m_cpu, 0, 30000), nf.cap_y; size: nf.cap_w, nf.cap_h; corner: nf.cap_r }
+            box { from: nf.mem_x + if(nf_m_mem, 0, 30000), nf.cap_y; size: nf.cap_w, nf.cap_h; corner: nf.cap_r }
+        }
+
+        //  Unoccupied GPU track: muted neutral translucent hollow glass ring.
+        body {
+            show: nf_glass_on and nf_m_gpu
             color: mix(deep, tint, 0.30)
             glass: nf.gm_gl
             lens: false
@@ -528,41 +556,33 @@ part NotchFrame {
             rim: 75% * nf.gm_rim
             shine: 0, 0
             opacity: 38%
-            ellipse { at: nf.cpu_cx + if(nf_m_cpu, 0, 30000), nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
-            ellipse { at: nf.mem_cx + if(nf_m_mem, 0, 30000), nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
-            ellipse { at: nf.gpu_cx + if(nf_m_gpu, 0, 30000), nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
+            ellipse { at: nf.gpu_cx, nf.bar_cy; radius: nf_ring_r * nf.ic_s; stroke: nf_ring_w * nf.ic_s }
         }
 
-        //  CPU: hollow thick glass ring + percentage to its right
+        //  CPU: slim liquid fluid capsule (primary-led with secondary current) + percentage
         group {
             show: nf_m_cpu
-            group {
-                move: nf.cpu_cx, nf.bar_cy
-                pivot: 0, 0
-                scale: nf.ic_s
-                ellipse { at: 0, 0; radius: nf_ring_r; stroke: nf_ring_w; color: mix(deep, ink, 0.18); opacity: 26%; show: not nf_glass_on }
-                group {
-                    glow: 4, 22%
-                    arc { at: 0, 0; radius: nf_ring_r; width: nf_ring_w + 0.2; span: 360deg * clamp(nf.cpu_u, 0.03, 1); rotate: 180deg * clamp(nf.cpu_u, 0.03, 1); color: nf.cpu_col; opacity: 100% }
-                }
+            shader bar_capsule {
+                at: nf.cpu_x, nf.cap_y
+                size: nf.cap_w, nf.cap_h
+                corner: nf.cap_r
+                values: nf.cpu_u, if(nf.cap_glass, 1, 0), 0.0, nf.cap_motion, nf_cpu_hit.hover, nf.cap_fr, nf.cap_hi, nf.cap_clk
+                colors: nf.cpu_col, secondary
             }
-            text sys_cpu_txt { at: nf.cpu_cx + (nf_ring_r + nf_ring_w / 2) * nf.ic_s + 5, nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: mix(ink, nf.cpu_col, 0.30 + 0.45 * nf.cpu_u); family: "Space Grotesk"; measure: nf_cpu_m }
+            text sys_cpu_txt { at: nf.cpu_x + nf.cap_w + 5, nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: mix(ink, nf.cpu_col, 0.30 + 0.45 * nf.cpu_u); family: "Space Grotesk"; measure: nf_cpu_m }
         }
 
-        //  Memory: hollow thick glass ring + percentage to its right
+        //  Memory: slim liquid fluid capsule (secondary-led with primary current) + percentage
         group {
             show: nf_m_mem
-            group {
-                move: nf.mem_cx, nf.bar_cy
-                pivot: 0, 0
-                scale: nf.ic_s
-                ellipse { at: 0, 0; radius: nf_ring_r; stroke: nf_ring_w; color: mix(deep, ink, 0.18); opacity: 26%; show: not nf_glass_on }
-                group {
-                    glow: 4, 22%
-                    arc { at: 0, 0; radius: nf_ring_r; width: nf_ring_w + 0.2; span: 360deg * clamp(nf.mem_u, 0.03, 1); rotate: 180deg * clamp(nf.mem_u, 0.03, 1); color: nf.mem_col; opacity: 100% }
-                }
+            shader bar_capsule {
+                at: nf.mem_x, nf.cap_y
+                size: nf.cap_w, nf.cap_h
+                corner: nf.cap_r
+                values: nf.mem_u, if(nf.cap_glass, 1, 0), 2.35, nf.cap_motion, nf_mem_hit.hover, nf.cap_fr, nf.cap_hi, nf.cap_clk
+                colors: nf.mem_col, primary
             }
-            text sys_mem_pct { at: nf.mem_cx + (nf_ring_r + nf_ring_w / 2) * nf.ic_s + 5, nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: mix(ink, nf.mem_col, 0.30 + 0.45 * nf.mem_u); family: "Space Grotesk"; measure: nf_mem_m }
+            text sys_mem_pct { at: nf.mem_x + nf.cap_w + 5, nf.bar_cy; anchor: left center; size: nf_sub_fs; weight: 700; color: mix(ink, nf.mem_col, 0.30 + 0.45 * nf.mem_u); family: "Space Grotesk"; measure: nf_mem_m }
         }
 
         //  GPU: hollow thick glass ring (matching Center System GPU primary ring) + centered G + percentage

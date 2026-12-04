@@ -1336,7 +1336,7 @@ part ConfigPanel {
                     CpCard(250, y_cpu, 570, 62)
                     text "CPU monitor" { at: 266, y_cpu + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_cpu }
                     CpLeader(266 + m_br_cpu.width + 10, 746, y_cpu + 20, h_cpu)
-                    text "在顶栏显示 CPU 占用玻璃圆环与数值。" { at: 266, y_cpu + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示 CPU 占用液态流体胶囊与数值。" { at: 266, y_cpu + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_cpu + 8, 48, 24, if(bar_show_cpu, 1, 0), bar_cpu_knob, cp_bar_cpu_switch.hover, cp_bar_cpu_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_cpu_switch { from: 750, y_cpu + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_cpu + 20) - br.off > 176 and (y_cpu + 20) - br.off < 784; label: "Toggle CPU monitor" }
                     on scroll cp_bar_cpu_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1347,7 +1347,7 @@ part ConfigPanel {
                     CpCard(250, y_mem, 570, 62)
                     text "Memory monitor" { at: 266, y_mem + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_mem }
                     CpLeader(266 + m_br_mem.width + 10, 746, y_mem + 20, h_mem)
-                    text "在顶栏显示内存占用玻璃圆环与数值。" { at: 266, y_mem + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示内存占用液态流体胶囊与数值。" { at: 266, y_mem + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_mem + 8, 48, 24, if(bar_show_mem, 1, 0), bar_mem_knob, cp_bar_mem_switch.hover, cp_bar_mem_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_mem_switch { from: 750, y_mem + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_mem + 20) - br.off > 176 and (y_mem + 20) - br.off < 784; label: "Toggle memory monitor" }
                     on scroll cp_bar_mem_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
