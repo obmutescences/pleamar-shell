@@ -14,13 +14,13 @@ part Notifications {
     prop nt_sw = 1 ~2400ms
     image nt_img = from nt_icon, 48, 48
     on change nt_new while nt_new > 0 {
-        nt_fill: 1 ~1ms
+        nt_fill: 1 ~0ms
         nt_fly: 0 ~0ms
     }
     on change nt_new while nt_new > 0 and not motion.reduced {
-        nt_ring: 0 ~16ms
+        nt_ring: 0 ~0ms
         nt_ring: 1 ~800ms after 30ms
-        nt_sw: 0 ~16ms
+        nt_sw: 0 ~0ms
         nt_sw: 1 ~2400ms after 450ms
     }
     prop nt_p = 0 ~quick

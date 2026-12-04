@@ -229,7 +229,7 @@ part ConfigPanel {
         cp_nav_ld: cp.nav_slot
         cp_nav_tl: cp.nav_slot
         cp_grp: cp.grp_slot
-        cp_page_p: 0 ~10ms
+        cp_page_p: 0 ~0ms
         cp_page_p: 1 ~200ms after 10ms
         cp_sc_gl_to = 0
         cp_sc_br_to = 0
@@ -238,7 +238,7 @@ part ConfigPanel {
     }
     on change settings_page {
         cp_gear_n = cp_gear_n + 1
-        cp_page_p: 0 ~10ms
+        cp_page_p: 0 ~0ms
         cp_page_p: 1 ~200ms after 10ms
         cp_sc_gl_to = 0
         cp_sc_br_to = 0
@@ -1521,7 +1521,7 @@ part ConfigPanel {
                         text wp_rows.$k.name { at: wcx, wy + 105; anchor: center; size: 10.5; weight: 600; color: if(wp_rows.$k.cur, cp.mint, faint); width: 164; lines: 1; family: "Space Grotesk" }
                     }
                     zone box wp_row.$k { from: wx, wy; size: 180, 114; corner: 12; cursor: pointer; label: wp_rows.$k.name }
-                    on enter wp_row.$k { cp_wp_sw.$k: 0 ~10ms; cp_wp_sw.$k: 1 after 10ms }
+                    on enter wp_row.$k { cp_wp_sw.$k: 0 ~0ms; cp_wp_sw.$k: 1 after 10ms }
                     on press wp_row.$k { emit ui_sound; wall_choice = wp_rows.$k.path; emit wall_apply }
                 }
             }

@@ -470,7 +470,7 @@ part NotchFrame {
             text ":" { size: nf_fs; weight: 600; color: azure; family: "Space Grotesk" }
             text "{floor(tick.minute / 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
             text "{mod(tick.minute, 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
-            space 1
+            space 2
             text "{floor(tick.second / 10)}" { size: nf_fs * 0.58; weight: 600; color: azure; family: "Space Grotesk"; show: bar_show_secs; letter_move: 0, -3 + (1 - nf_sec_tens) * 4; letter_scale: 0.88 + 0.12 * nf_sec_tens }
             text "{mod(tick.second, 10)}" { size: nf_fs * 0.58; weight: 600; color: azure; family: "Space Grotesk"; show: bar_show_secs; letter_move: 0, -3 + (1 - nf_sec_ones) * 4; letter_scale: 0.88 + 0.12 * nf_sec_ones }
         }
@@ -492,12 +492,14 @@ part NotchFrame {
         text "·" { at: nf.date_x + nf_d_w + 5, nf.date_y; anchor: left center; size: nf_sub_fs; color: azure; opacity: 80%; family: "Noto Sans CJK SC"; show: nf_sep1 }
         text bar_lunar_txt { at: nf.date_x + nf_d_w + if(nf_sep1, 10 + nf_dot_w, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 600; color: aqua; family: "Noto Sans CJK SC"; measure: nf_lunar_m; show: bar_has_lunar }
         text bar_weekday_txt { at: nf.date_x + nf_before_week_w + if(nf_sep2, 6, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 500; color: azure; family: "Noto Sans CJK SC"; measure: nf_week_m; show: bar_has_weekday }
+        //  Snap resets to 0 with ~0ms (not ~10ms): ultra-short non-zero springs
+        //  (<=16ms) diverge to NaN under 1fps hidden-surface throttling, hiding the digit.
         on change tick.second while bar_show_secs and not nf_glass_on and not motion.reduced {
-            nf_sec_ones: 0 ~10ms
+            nf_sec_ones: 0 ~0ms
             nf_sec_ones: 1 ~190ms after 10ms
         }
         on change floor(tick.second / 10) while bar_show_secs and not nf_glass_on and not motion.reduced {
-            nf_sec_tens: 0 ~10ms
+            nf_sec_tens: 0 ~0ms
             nf_sec_tens: 1 ~190ms after 10ms
         }
 

@@ -156,7 +156,7 @@ part CenterPanel {
 
     //  Reactive tab & state transitions
     on change center_tab {
-        ct_page: 0 ~10ms
+        ct_page: 0 ~0ms
         ct_page: 1 ~240ms after 10ms
         ct_sys_sc_to = 0
         ct_app_sc_to = 0
@@ -167,7 +167,7 @@ part CenterPanel {
         pw_d2 = false
     }
     on change center_open while center_open {
-        ct_page: 0 ~10ms
+        ct_page: 0 ~0ms
         ct_page: 1 ~240ms after 10ms
         ct_tab_ld: center_tab
         ct_tab_tl: center_tab
@@ -186,11 +186,11 @@ part CenterPanel {
     }
     on change center_cal_tick {
         center_cal_hover = -1
-        ct_cal_slide: 0 ~10ms
+        ct_cal_slide: 0 ~0ms
         ct_cal_slide: 1 ~240ms after 10ms
     }
     on change ct_track_tick while center_open and (center_tab == 0 or center_tab == 3) {
-        ct_track_pop: 0.88 ~10ms
+        ct_track_pop: 0.88 ~0ms
         ct_track_pop: 1 ~320ms after 10ms
         emit ct_track_burst
     }
