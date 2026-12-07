@@ -1489,14 +1489,14 @@ function M.start(root_getter)
         end
         local id = tray_menu_ids[m + 1]
         if tray_menu_key and id then pcall(sys.call, "tray.menu_click", tray_menu_key, id) end
-        fact.tray_menu_open = false
         clear_submenu()
+        close()
     end)
     on("center_tray_submenu_click", function(j)
         local id = tray_submenu_ids[math.floor(number(j, 0)) + 1]
         if tray_menu_key and id then pcall(sys.call, "tray.menu_click", tray_menu_key, id) end
-        fact.tray_menu_open = false
         clear_submenu()
+        close()
     end)
     on("center_tray_menu_close", function()
         fact.tray_menu_open = false
