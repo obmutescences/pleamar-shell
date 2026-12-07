@@ -40,7 +40,7 @@ part DesktopWidgets {
         reserve: -1
         keyboard: none
         open: (desk_cd_ready and (desk_cd_on or desk_cd_p > 0.01)) or (desk_wx_ready and (desk_wx_on or desk_wx_p > 0.01))
-        rate: 120, 10 while quiet and not desk_cd_drag and not desk_wx_drag
+        rate: 120, 10 while screen_on and not session_locked and quiet and not desk_cd_drag and not desk_wx_drag, 1 while not screen_on or session_locked
 
         let dw_scr_w = max(desktop_widgets.width, 1280)
         let dw_scr_h = max(desktop_widgets.height, 720)

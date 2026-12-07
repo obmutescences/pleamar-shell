@@ -17,14 +17,39 @@ log="${PLEAMAR_LOCK_KEEPER_LOG:-/tmp/pleamar-lock.log}"
 runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 mkdir -p "$(dirname "$log")" 2>/dev/null || true
-running() {
-    local pid state
+pid_alive() {
+    local pid="${1:-}" line rest state
+    [[ -n "$pid" && -r "/proc/$pid/stat" ]] || return 1
+    IFS= read -r line < "/proc/$pid/stat" 2>/dev/null || return 1
+    rest="${line##*) }"
+    state="${rest%% *}"
+    [[ "$state" != "Z" && "$state" != "X" ]]
+}
+
+find_lock_pid() {
+    local pid
     for pid in $(pgrep -f -- "pleamar --scene .*/lockscreen/lockscreen\.plm" 2>/dev/null || true); do
-        state="$(ps -o stat= -p "$pid" 2>/dev/null || true)"
-        [[ "$state" == Z* ]] && continue
-        return 0
+        if pid_alive "$pid"; then
+            printf '%s' "$pid"
+            return 0
+        fi
     done
     return 1
+}
+
+find_notches_pid() {
+    local pid
+    for pid in $(pgrep -f -- "pleamar --scene .*/scenes/notches\.plm" 2>/dev/null || true); do
+        if pid_alive "$pid"; then
+            printf '%s' "$pid"
+            return 0
+        fi
+    done
+    return 1
+}
+
+running() {
+    find_lock_pid >/dev/null
 }
 
 #  A compositor that has gone can leave its socket behind; do not restart a
@@ -54,12 +79,19 @@ locked_hint() {
 #  DPMS state is the one thing the lock scene cannot poll once its clock has
 #  stopped. The keeper is independent of that clock, so it wakes the water when
 #  the monitor comes back and stops it when the monitor goes dark.
+#  Uses bash builtins only (zero forks per 0.5 s tick).
 dpms_on() {
-    local f
+    local f dir st state
     for f in /sys/class/drm/card*-*/dpms; do
         [[ "$f" == *Writeback* ]] && continue
         [[ -r "$f" ]] || continue
-        [[ "$(cat "$f" 2>/dev/null || true)" == "On" ]] && return 0
+        dir="${f%/dpms}"
+        if [[ -r "$dir/status" ]]; then
+            IFS= read -r st < "$dir/status" 2>/dev/null || st=""
+            [[ "$st" == "disconnected" ]] && continue
+        fi
+        IFS= read -r state < "$f" 2>/dev/null || continue
+        [[ "$state" == "On" ]] && return 0
     done
     return 1
 }
@@ -101,16 +133,25 @@ scene_locked() {
 }
 
 quick=0
-last_screen=""
+pushed_lock_screen=""
+pushed_notches_screen=""
+pushed_notches_locked=""
+lock_retry_tick=0
+notches_retry_tick=0
+notches_pid=""
+adopted_pid=""
 last_locked=false
-pushed_locked=""
+prev_mark=false
 needs_lock=false
 ticks=0
 hang_misses=0
 lock_file="$runtime/pleamar/lock-scene.lock"
 mark_file="$runtime/pleamar-lock-held"
 mkdir -p "$runtime/pleamar" 2>/dev/null || true
-[[ -e "$mark_file" ]] && needs_lock=true
+if [[ -e "$mark_file" ]]; then
+    needs_lock=true
+    prev_mark=true
+fi
 
 rotate_log() {
     local size=0
@@ -124,47 +165,79 @@ rotate_log() {
 
 supervise_tick() {
     local pid="${1:-}"
-    local screen
+    local screen has_mark=false
     if dpms_on; then screen=true; else screen=false; fi
-    if [[ "$screen" != "$last_screen" ]]; then
-        "$bin" --say lockscreen "fact screen_on $screen" >/dev/null 2>&1 || true
-        "$bin" --say notches "fact screen_on $screen" >/dev/null 2>&1 || true
-        last_screen="$screen"
-    fi
+    [[ -e "$mark_file" ]] && has_mark=true
+
     ticks=$((ticks + 1))
     if (( ticks % 600 == 0 )); then
         rotate_log
     fi
-    if (( ticks % 4 == 0 )); then
-        if scene_locked || [[ -e "$mark_file" ]]; then
+
+    #  Fast zero-fork lock-state tracking via `mark_file`, with a 10 s IPC
+    #  backup for safe test locks (which do not create `mark_file`).
+    if [[ "$has_mark" == true ]]; then
+        last_locked=true
+        needs_lock=false
+        hang_misses=0
+    elif [[ "$prev_mark" == true ]] || (( ticks % 20 == 0 )); then
+        if scene_locked; then
             last_locked=true
             needs_lock=false
             hang_misses=0
         elif [[ "$needs_lock" != true ]]; then
             last_locked=false
-            if (( ticks % 20 == 0 )); then
-                if timeout 15 "$bin" --say lockscreen "wait lockscreen_bg.width > 0 5s" >/dev/null 2>&1; then
-                    hang_misses=0
-                else
-                    hang_misses=$((hang_misses + 1))
-                    echo "keeper   · lock scene IPC probe failed ($hang_misses/3)" >>"$log"
-                    if (( hang_misses >= 3 )); then
-                        if [[ -z "$pid" ]]; then
-                            pid="$(pgrep -f -- 'pleamar --scene .*/lockscreen/lockscreen\.plm' 2>/dev/null | head -n1 || true)"
-                        fi
-                        if [[ -n "$pid" ]]; then
-                            echo "keeper   · lock scene hung: killing pid $pid" >>"$log"
-                            kill -9 "$pid" 2>/dev/null || true
-                        fi
-                        hang_misses=0
-                        return 1
-                    fi
-                fi
-            fi
         fi
-        if [[ "$last_locked" != "$pushed_locked" ]]; then
-            "$bin" --say notches "fact session_locked $last_locked" >/dev/null 2>&1 || true
-            pushed_locked="$last_locked"
+    fi
+    prev_mark="$has_mark"
+
+    #  Push `screen_on` to the lock scene; only mark synced on success so a
+    #  warming scene is retried on the next window.
+    if [[ "$screen" != "$pushed_lock_screen" ]] && (( ticks >= lock_retry_tick )); then
+        if "$bin" --say lockscreen "fact screen_on $screen" >/dev/null 2>&1; then
+            pushed_lock_screen="$screen"
+        else
+            lock_retry_tick=$((ticks + 4))
+        fi
+    fi
+
+    #  Detect notches restarts with zero forks so a fresh notches scene always
+    #  receives the current `screen_on` and `session_locked` state.
+    if [[ -n "$notches_pid" ]] && ! pid_alive "$notches_pid"; then
+        notches_pid=""
+        pushed_notches_screen=""
+        pushed_notches_locked=""
+    fi
+    if [[ "$screen" != "$pushed_notches_screen" || "$last_locked" != "$pushed_notches_locked" ]] && (( ticks >= notches_retry_tick )); then
+        if "$bin" --say notches "fact screen_on $screen" "fact session_locked $last_locked" >/dev/null 2>&1; then
+            pushed_notches_screen="$screen"
+            pushed_notches_locked="$last_locked"
+            notches_pid="$(find_notches_pid || true)"
+        else
+            notches_retry_tick=$((ticks + 10))
+        fi
+    fi
+
+    #  Periodic IPC health check while unlocked and awake (every 30 s).
+    if [[ "$last_locked" != true && "$needs_lock" != true && "$screen" == true ]] && (( ticks % 60 == 0 )); then
+        if timeout 15 "$bin" --say lockscreen "wait lockscreen_bg.width > 0 5s" >/dev/null 2>&1; then
+            hang_misses=0
+        else
+            hang_misses=$((hang_misses + 1))
+            echo "keeper   · lock scene IPC probe failed ($hang_misses/3)" >>"$log"
+            if (( hang_misses >= 3 )); then
+                local lock_pid
+                lock_pid="$(find_lock_pid || true)"
+                if [[ -n "$lock_pid" ]]; then
+                    echo "keeper   · lock scene hung: killing pid $lock_pid" >>"$log"
+                    kill -9 "$lock_pid" 2>/dev/null || true
+                fi
+                if [[ -n "$pid" && "$pid" != "$lock_pid" ]]; then
+                    kill -9 "$pid" 2>/dev/null || true
+                fi
+                hang_misses=0
+                return 1
+            fi
         fi
     fi
     return 0
@@ -172,11 +245,18 @@ supervise_tick() {
 
 while :; do
     compositor_alive || exit 0
-    if running; then
+    if ! pid_alive "$adopted_pid"; then
+        adopted_pid="$(find_lock_pid || true)"
+        if [[ -n "$adopted_pid" ]]; then
+            pushed_lock_screen=""
+            lock_retry_tick=0
+        fi
+    fi
+    if [[ -n "$adopted_pid" ]]; then
         #  The shell or a previous process already owns the scene.  Wait for it
         #  to stop rather than starting a second one.  The short poll keeps the
         #  compositor's red fallback visible for as little time as possible.
-        supervise_tick || true
+        supervise_tick "$adopted_pid" || adopted_pid=""
         sleep 0.5
         continue
     fi
@@ -214,9 +294,10 @@ while :; do
     child=$!
     lock_if_needed "$force_lock" >>"$log" 2>&1 8>&- &
     flock -u 8
-    ticks=0
     hang_misses=0
-    while kill -0 "$child" 2>/dev/null; do
+    pushed_lock_screen=""
+    lock_retry_tick=0
+    while pid_alive "$child"; do
         compositor_alive || break
         supervise_tick "$child" || break
         sleep 0.5

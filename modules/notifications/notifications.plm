@@ -31,11 +31,11 @@ part Notifications {
     //  have no countdown but still drift over the same configured time, then
     //  stay at the right until dismissed.  The settings switch gates it.
     prop nt_fly = 0
-    spin nt_fly by if(nt_drift and nt_has and nt_fly < 1, 1 / max(nt_secs, 1), 0)
+    spin nt_fly by if(nt_drift and nt_has and nt_fly < 1 and screen_on and not session_locked, 1 / max(nt_secs, 1), 0)
     //  Gated clock for the fallback pencil bell so the scene can rest at 0 fps
     //  when no notification is visible (bare global `time` keeps a scene awake).
     prop nt_clk = 0
-    spin nt_clk by if((nt_has or nt_p > 0.01 or nt_np > 0.01) and not nt_icon_on and not motion.reduced, 1, 0)
+    spin nt_clk by if((nt_has or nt_p > 0.01 or nt_np > 0.01) and not nt_icon_on and not motion.reduced and screen_on and not session_locked, 1, 0)
     //  The timer writes once every 50 ms; the spring moves the rail between
     //  those samples, so the countdown reads as one continuous drain.
     prop nt_fill = 1 ~quick
@@ -178,7 +178,7 @@ part Notifications {
         margin: 0, 0, 0, 0
         level: overlay
         open: (nt_has and nt_drift) or nt_p > 0.01
-        rate: 120, 30 while quiet and not (nt_has and nt_drift)
+        rate: 120, 30 while screen_on and not session_locked and quiet and not (nt_has and nt_drift), 1 while not screen_on or session_locked
 
         let nt.w = 294
         let nt.gap = 56

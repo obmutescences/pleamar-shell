@@ -6,7 +6,11 @@ local center = require("lib/center")
 local todo = require("lib/todo")
 
 local function truthy(v)
-    return v == true or v == 1
+    return v == true or v == 1 or v == "true"
+end
+
+local function screen_active()
+    return truthy(fact.screen_on) and not truthy(fact.session_locked)
 end
 
 local function clamp(v, lo, hi)
@@ -946,6 +950,7 @@ function M.start(layout)
     --  not leave the settings page showing a different picture forever.
     sync_wallpaper = function()
         if shell_root == "" or wall_sync_running then return end
+        if not screen_active() then return end
         if os.time() < wall_sync_hold_until then return end
         wall_sync_running = true
         local helper = shell_root .. "/bin/pleamar-wall"
@@ -1054,6 +1059,7 @@ function M.start(layout)
         if next then set_wallpaper(next, true) end
     end
     every(60000, function()
+        if not screen_active() then return end
         if not truthy(fact.wall_auto) or #wall_files == 0 then return end
         local remain = math.floor(number(fact.wall_remain, 0))
         if remain > 1 then
@@ -1195,10 +1201,11 @@ function M.start(layout)
     end
     local function nt_pump()
         if nt_now or #nt_queue == 0 then return end
+        if not screen_active() then return end
         show_nt(table.remove(nt_queue, 1))
     end
     every(100, function()
-        if not nt_now and #nt_queue > 0 then nt_pump() end
+        if not nt_now and #nt_queue > 0 and screen_active() then nt_pump() end
     end)
     local nt_watch = sys.watch("notifications", function(list)
         if not list then return end
@@ -1210,7 +1217,7 @@ function M.start(layout)
                 nt_add_hist(n)
                 if nt_first then
                     pcall(sys.call, "notifications.dismiss", n.id)   -- backlog from before login
-                elseif truthy(fact.nt_dnd) then
+                elseif truthy(fact.nt_dnd) or not screen_active() then
                     pcall(sys.call, "notifications.dismiss", n.id)
                 else
                     nt_queue[#nt_queue + 1] = n
@@ -1234,6 +1241,10 @@ function M.start(layout)
 
     --  ── quiet: the scene only runs hot while the water can move ─────────
     recompute_quiet = function()
+        if not screen_active() then
+            if not truthy(fact.quiet) then fact.quiet = true end
+            return
+        end
         local wave_wanted = truthy(fact.music_frame_on)
         local playing = wave_wanted and truthy(fact.music_on)
         local open = truthy(fact.panel_open) or truthy(fact.launch_open) or truthy(fact.center_open) or truthy(fact.nt_center) or truthy(fact.todo_open) or truthy(fact.nt_has)
@@ -1398,7 +1409,9 @@ function M.start(layout)
     end
 
     --  Start when the frame waves are on OR while Centre panel needs live spectrum.
+    --  Always stop while locked or DPMS-off so cava does not burn CPU or push frames.
     local function cava_wanted()
+        if not screen_active() then return false end
         if truthy(fact.music_frame_on) then return true end
         if truthy(fact.center_open) then
             local t = math.floor(number(fact.center_tab, 0))
@@ -2046,8 +2059,20 @@ function M.start(layout)
     on("fact:bar_show_mem",       function() center.refresh_sys(); sync_bar_order(); save() end)
     on("fact:bar_show_gpu",       function() center.refresh_sys(); sync_bar_order(); save() end)
     on("fact:bar_show_net",       function() center.refresh_sys(); sync_bar_order(); save() end)
-    on("fact:screen_on",          function() center.refresh_sys() end)
-    on("fact:session_locked",     function() center.refresh_sys() end)
+    local last_screen_active = screen_active()
+    local function on_screen_state()
+        local active = screen_active()
+        center.refresh_sys()
+        cava_want()
+        recompute_quiet()
+        if active and not last_screen_active then
+            center.on_wake()
+            after(400, sync_wallpaper)
+        end
+        last_screen_active = active
+    end
+    on("fact:screen_on",          on_screen_state)
+    on("fact:session_locked",     on_screen_state)
     on("fact:bar_show_countdown", function() center.refresh_bar_date(); sync_bar_order(); save() end)
     on("fact:bar_show_todo",      function() sync_bar_order(); save() end)
     on("fact:desk_cd_on",         function() save() end)

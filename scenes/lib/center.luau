@@ -27,7 +27,8 @@ local tray_menu_ids = {}
 local tray_menu_children = {}
 local tray_submenu_ids = {}
 
-local function truthy(v) return v == true or v == 1 end
+local function truthy(v) return v == true or v == 1 or v == "true" end
+local function screen_active() return truthy(fact.screen_on) and not truthy(fact.session_locked) end
 local function number(v, fallback)
     local n = tonumber(v)
     if n == nil then return fallback end
@@ -400,7 +401,7 @@ end
 
 local function refresh_sys()
     if not root_of then return end
-    if not truthy(fact.screen_on) or truthy(fact.session_locked) then
+    if not screen_active() then
         stop_sys()
         return
     end
@@ -1366,6 +1367,7 @@ function M.start(root_getter)
 
         every(1000, function()
             if mp_quiet > 0 then mp_quiet = mp_quiet - 1 end
+            if not screen_active() then return end
             if not truthy(fact.center_open) or not truthy(fact.ct_has_track) then return end
             local tab = math.floor(number(fact.center_tab, 0))
             if (tab == 0 or tab == 3) and mp_playing and number(fact.ct_media_len_s, 0) > 0 then
@@ -1501,18 +1503,7 @@ function M.start(root_getter)
         clear_submenu()
     end)
 
-    every(1500, function()
-        if truthy(fact.center_open) and math.floor(number(fact.center_tab, 0)) == 4 then
-            refresh_audio_apps()
-        end
-    end)
-    every(60000, function()
-        if truthy(fact.center_open) or truthy(fact.desk_wx_on) then update_wx_sky() end
-    end)
-    every(900000, function()
-        if truthy(fact.center_open) or truthy(fact.desk_wx_on) then refresh_weather(false) end
-    end)
-    every(30000, function()
+    local function check_date_rollover()
         local ymd = os.date("%Y-%m-%d")
         if ymd ~= bar_last_ymd then
             bar_last_ymd = ymd
@@ -1522,6 +1513,25 @@ function M.start(root_getter)
             refresh_bar_date()
             calendar()
         end
+    end
+
+    every(1500, function()
+        if not screen_active() then return end
+        if truthy(fact.center_open) and math.floor(number(fact.center_tab, 0)) == 4 then
+            refresh_audio_apps()
+        end
+    end)
+    every(60000, function()
+        if not screen_active() then return end
+        if truthy(fact.center_open) or truthy(fact.desk_wx_on) then update_wx_sky() end
+    end)
+    every(900000, function()
+        if not screen_active() then return end
+        if truthy(fact.center_open) or truthy(fact.desk_wx_on) then refresh_weather(false) end
+    end)
+    every(30000, function()
+        if not screen_active() then return end
+        check_date_rollover()
     end)
     bar_last_ymd = os.date("%Y-%m-%d")
     refresh_bar_date()
@@ -1529,6 +1539,22 @@ function M.start(root_getter)
     refresh_weather(false)
     refresh_audio_outputs()
     refresh_sys()
+end
+
+function M.on_wake()
+    if not screen_active() then return end
+    local ymd = os.date("%Y-%m-%d")
+    if ymd ~= bar_last_ymd then
+        bar_last_ymd = ymd
+        bar_today_date = ""
+        bar_today_lunar = ""
+        bar_today_weekday = ""
+        refresh_bar_date()
+        calendar()
+    end
+    if truthy(fact.center_open) or truthy(fact.desk_wx_on) then
+        update_wx_sky()
+    end
 end
 
 function M.refresh_bar_date()

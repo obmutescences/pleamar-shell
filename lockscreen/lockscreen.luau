@@ -102,8 +102,11 @@ local function show_clock(c)
     end
 end
 sys.watch("clock", function(c)
+    local first = (last_clock == nil)
     last_clock = c
-    show_clock(c)
+    if first or (fact.locked and fact.screen_on) then
+        show_clock(c)
+    end
 end)
 -- Keep last_clock fresh every second so locking shows the exact second on
 -- frame 0, while updating scene text only when seconds are shown on a live lock.
@@ -279,7 +282,9 @@ local function show_media_pill()
 end
 sys.watch("media", function(m)
     last_media = m
-    show_media_pill()
+    if fact.locked and fact.screen_on then
+        show_media_pill()
+    end
 end)
 on("fact:cfg_media", function(v)
     cfg.show_media = truthy(v)
@@ -458,12 +463,12 @@ local function seed_wallpaper()
 end
 after(800, seed_wallpaper)
 every(5000, function()
-    if fact.locked and not fact.has_wall then seed_wallpaper() end
+    if fact.locked and fact.screen_on and not fact.has_wall then seed_wallpaper() end
 end)
 
 --  A DPMS-off monitor must not keep the lock painting: the wall of frames is
---  what grows niri's heap. `screen_on` stops the clock's spin; the keeper also
---  pushes it, so this works even when the scene has gone idle.
+--  what grows niri's heap. `screen_on` stops the clock's spin; the keeper pushes
+--  changes within 0.5 s, and this relaxed fallback covers standalone runs.
 local function check_screen()
     if not fact.locked then return end
     run("ls", { "/sys/class/drm" }, function(listing)
@@ -482,10 +487,12 @@ local function check_screen()
         if pending == 0 then fact.screen_on = false end
     end)
 end
-every(2000, check_screen)
+every(15000, check_screen)
 on("fact:screen_on", function(v)
-    if truthy(v) and fact.locked and last_clock then
-        show_clock(last_clock)
+    if truthy(v) and fact.locked then
+        if last_clock then show_clock(last_clock) end
+        show_media_pill()
+        if not fact.has_wall then seed_wallpaper() end
     end
 end)
 
@@ -625,6 +632,7 @@ on("fact:locked", function(v)
         fact.screen_on = true
         if not truthy(fact.safe) then set_lock_mark(true) end
         if last_clock then show_clock(last_clock) end
+        show_media_pill()
         check_screen()
         failed_key = nil
         --  A fresh scene can be told to lock before its first wallpaper tick.

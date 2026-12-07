@@ -5,20 +5,20 @@ part CenterPanel {
 
     //  ── Conditional clocks (must precede `let` expressions that read them) ──
     prop ct_clk = 0
-    spin ct_clk by if(center_open, 1, 0)
+    spin ct_clk by if(center_open and screen_on and not session_locked, 1, 0)
 
     prop ct_act_clk = 0
-    spin ct_act_clk by if(center_open and center_tab == 6 and not motion.reduced, 1, 0)
+    spin ct_act_clk by if(center_open and screen_on and not session_locked and center_tab == 6 and not motion.reduced, 1, 0)
     event ct_act_run ->
     event ct_key_flash ->
     event ct_med_run ->
     event ct_med_flash ->
 
     prop ct_sky_t = 0
-    spin ct_sky_t by if(center_open and center_tab == 0 and wx_ready and not motion.reduced, 1, 0)
+    spin ct_sky_t by if(center_open and screen_on and not session_locked and center_tab == 0 and wx_ready and not motion.reduced, 1, 0)
 
     prop ct_vinyl_spd = 0 ~sp_calm
-    follow ct_vinyl_spd = if(center_open and not motion.reduced and ((med.playing and (center_tab == 0 or center_tab == 3)) or (music_on and center_tab == 4)), 1, 0)
+    follow ct_vinyl_spd = if(center_open and screen_on and not session_locked and not motion.reduced and ((med.playing and (center_tab == 0 or center_tab == 3)) or (music_on and center_tab == 4)), 1, 0)
     prop ct_time = 0
     spin ct_time by ct_vinyl_spd
 
@@ -455,24 +455,28 @@ part CenterPanel {
 
     //  ── Header: Clock + 60s Tick Bar + Dual-Edge Jelly Tab Bar ──────────
     group {
+        let ct_vis = screen_on and not session_locked
+        let ct_hr = if(ct_vis, tick.hour, 0)
+        let ct_min = if(ct_vis, tick.minute, 0)
+        let ct_sec = if(ct_vis, tick.second, 0)
         row ct_clock {
             at: 36, 40
             anchor: left center
             gap: 0
             align: end
-            text "{floor(tick.hour / 10)}" { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
-            text "{mod(tick.hour, 10)}"   { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            text "{floor(ct_hr / 10)}" { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            text "{mod(ct_hr, 10)}"   { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
             text ":"                      { size: 30; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-            text "{floor(tick.minute / 10)}" { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
-            text "{mod(tick.minute, 10)}"   { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            text "{floor(ct_min / 10)}" { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            text "{mod(ct_min, 10)}"   { size: 30; weight: 700; color: ct.primary; family: "Space Grotesk" }
             space 2
-            text "{floor(tick.second / 10)}" { size: 12; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-            text "{mod(tick.second, 10)}"   { size: 12; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text "{floor(ct_sec / 10)}" { size: 12; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text "{mod(ct_sec, 10)}"   { size: 12; weight: 700; color: ct.secondary; family: "Space Grotesk" }
         }
 
         //  60-second linear pulse track below clock
         box { from: 36, 59; size: 120, 2; corner: 1; color: ink; opacity: 10% }
-        let sec_w = max(2, 120 * clamp(tick.second / 59, 0, 1))
+        let sec_w = max(2, 120 * clamp(ct_sec / 59, 0, 1))
         body {
             gradient: 36, 60 to max(42, 36 + sec_w), 60, ct.primary, ct.secondary
             opacity: 82%
@@ -539,6 +543,7 @@ part CenterPanel {
                 let fluid = if(q == 1 or q == 3, ct.secondary, ct.primary)
                 shader ct_water {
                     at: qx, 114; size: 248, 128; corner: 18
+                    show: screen_on and not session_locked
                     values: lv, q * 0.85, ct_ov_stat.$q.hover, if(motion.reduced, 0, 1)
                     colors: if(q == 1 or q == 3, ct.secondary, ct.primary), mix(fluid, ct.primary, 0.35)
                     opacity: 60%
@@ -659,7 +664,7 @@ part CenterPanel {
 
             //  Mirrored 30-sample vector RX/TX recessed glass well (`x = 858..1064`, mid `y = 336`)
             GlassWell(856, 302, 210, 68, 10)
-            shader ct_netfx { at: 856, 302; size: 210, 68; values: if(sys_net_up, 1, 0), if(motion.reduced, 0, 1); colors: ct.primary, ct.secondary }
+            shader ct_netfx { at: 856, 302; size: 210, 68; show: screen_on and not session_locked; values: if(sys_net_up, 1, 0), if(motion.reduced, 0, 1); colors: ct.primary, ct.secondary }
             line { from: 862, 336; to: 1060, 336; width: 1; color: ink; opacity: 14% }
             group {
                 show: sys_hist_count > 0

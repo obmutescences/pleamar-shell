@@ -153,7 +153,8 @@ part NotchFrame {
         let nf.rail = 8
         let nf.inner_r = 23
         let nf.over = 50
-        let nf.music = music_frame_on and music_on
+        let nf.vis = screen_on and not session_locked
+        let nf.music = nf.vis and music_frame_on and music_on
         let nf.all_sides = music_frame_sides == 1
         let nf.cp_p = clamp(cp_np, 0, 1)
         let nf.ct_p = clamp(ct_np, 0, 1)
@@ -200,7 +201,7 @@ part NotchFrame {
         let nf.wave_ph = if(nf.cp_p > 0.01, nf.cp_eh, if(nf.ct_p > 0.01, nf.ct_eh, if(nf.launch_p > 0.01, nf.la_eh, if(nf.td_p > 0.01, nf.td_eh, 0))))
         let nf.wave_cy = nf.wave_ph / 2
         let nf.wave_bass = clamp(bands.0 * 1.8, 0, 1)
-        let nf.wave_on = not motion.reduced and frame_wave_on and nf.wave_k > 0.001 and nf.wave_panel_on > 0.5 and (nf.music or (nf.cp_p > 0.01 and nf.cp_p < 0.995) or (nf.ct_p > 0.01 and nf.ct_p < 0.995) or (nf.launch_p > 0.01 and nf.launch_p < 0.995) or (nf.td_p > 0.01 and nf.td_p < 0.995) or abs(nf.cp_wob) > 1 or abs(nf.ct_wob) > 1 or abs(nf.la_wob) > 1 or abs(nf.td_wob) > 1)
+        let nf.wave_on = nf.vis and not motion.reduced and frame_wave_on and nf.wave_k > 0.001 and nf.wave_panel_on > 0.5 and (nf.music or (nf.cp_p > 0.01 and nf.cp_p < 0.995) or (nf.ct_p > 0.01 and nf.ct_p < 0.995) or (nf.launch_p > 0.01 and nf.launch_p < 0.995) or (nf.td_p > 0.01 and nf.td_p < 0.995) or abs(nf.cp_wob) > 1 or abs(nf.ct_wob) > 1 or abs(nf.la_wob) > 1 or abs(nf.td_wob) > 1)
         let nf.sm = music_frame_sens
         let nf.hm = music_frame_hgt
         let nf.bon = if(nf.music, 1, 0)
@@ -463,6 +464,12 @@ part NotchFrame {
         text "00:00" { at: nf.cx, nf.clock_h / 2; anchor: center; size: nf_fs; weight: 600; color: aqua; opacity: 0%; family: "Space Grotesk"; measure: nf_clk_m }
         text "·" { at: nf.cx, nf.clock_h / 2; anchor: center; size: nf_sub_fs; color: azure; opacity: 0%; family: "Noto Sans CJK SC"; measure: nf_dot_m }
 
+        //  Freeze clock digits while locked or DPMS-off so `clock.seconds`
+        //  ticks do not dirty `notch_frame` and push frames to an off monitor.
+        let nf.hr = if(nf.vis, tick.hour, 0)
+        let nf.min = if(nf.vis, tick.minute, 0)
+        let nf.sec = if(nf.vis, tick.second, 0)
+
         //  Clock: Plain type row OR Vitreus single-stroke Glass digits.
         row {
             show: not nf_glass_on
@@ -470,22 +477,22 @@ part NotchFrame {
             anchor: center
             gap: 0
             align: end
-            text "{floor(tick.hour / 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
-            text "{mod(tick.hour, 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
+            text "{floor(nf.hr / 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
+            text "{mod(nf.hr, 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
             text ":" { size: nf_fs; weight: 600; color: azure; family: "Space Grotesk" }
-            text "{floor(tick.minute / 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
-            text "{mod(tick.minute, 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
+            text "{floor(nf.min / 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
+            text "{mod(nf.min, 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
             space 2
-            text "{floor(tick.second / 10)}" { size: nf_fs * 0.58; weight: 600; color: azure; family: "Space Grotesk"; show: bar_show_secs; letter_move: 0, -3 + (1 - nf_sec_tens) * 4; letter_scale: 0.88 + 0.12 * nf_sec_tens }
-            text "{mod(tick.second, 10)}" { size: nf_fs * 0.58; weight: 600; color: azure; family: "Space Grotesk"; show: bar_show_secs; letter_move: 0, -3 + (1 - nf_sec_ones) * 4; letter_scale: 0.88 + 0.12 * nf_sec_ones }
+            text "{floor(nf.sec / 10)}" { size: nf_fs * 0.58; weight: 600; color: azure; family: "Space Grotesk"; show: bar_show_secs; letter_move: 0, -3 + (1 - nf_sec_tens) * 4; letter_scale: 0.88 + 0.12 * nf_sec_tens }
+            text "{mod(nf.sec, 10)}" { size: nf_fs * 0.58; weight: 600; color: azure; family: "Space Grotesk"; show: bar_show_secs; letter_move: 0, -3 + (1 - nf_sec_ones) * 4; letter_scale: 0.88 + 0.12 * nf_sec_ones }
         }
         group {
             show: nf_glass_on
             let nf.g_cy = if(nf_stacked, nf.clock_h / 2 - nf_fs * 0.58, nf.bar_cy)
-            BarGlassPair(floor(tick.hour / 10), mod(tick.hour, 10), floor(tick.minute / 10), mod(tick.minute, 10), 0, nf.clock_x - nf_w_clk / 2, nf.g_cy, nf_g_h, nf_g_wt, nf.gm_col_a, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_a, nf.gm_glow, nf.gm_op)
+            BarGlassPair(floor(nf.hr / 10), mod(nf.hr, 10), floor(nf.min / 10), mod(nf.min, 10), 0, nf.clock_x - nf_w_clk / 2, nf.g_cy, nf_g_h, nf_g_wt, nf.gm_col_a, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_a, nf.gm_glow, nf.gm_op)
             group {
                 show: bar_show_secs
-                BarGlassNum2(floor(tick.second / 10), mod(tick.second, 10), nf.clock_x - nf_w_clk / 2 + nf_g_pair_w + 4, nf.g_cy + nf_fs * 0.16, nf_fs * 0.56, nf_g_wt, nf.gm_col_b, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_b, nf.gm_glow, nf.gm_op)
+                BarGlassNum2(floor(nf.sec / 10), mod(nf.sec, 10), nf.clock_x - nf_w_clk / 2 + nf_g_pair_w + 4, nf.g_cy + nf_fs * 0.16, nf_fs * 0.56, nf_g_wt, nf.gm_col_b, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_b, nf.gm_glow, nf.gm_op)
             }
         }
         //  Date (Plain text or Vitreus Glass MM-DD), lunar date and weekday (`·周二`).

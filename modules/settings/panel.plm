@@ -5,7 +5,7 @@ part ConfigPanel {
     //  and conditional frame clock (zero work while closed).
 
     prop cp_clk = 0
-    spin cp_clk by if(panel_open and not motion.reduced, 1, 0)
+    spin cp_clk by if(panel_open and screen_on and not session_locked and not motion.reduced, 1, 0)
     let cp_fr = floor(cp_clk * 6)
 
     //  Shading shaders (declared once inside ConfigPanel with relative paths).

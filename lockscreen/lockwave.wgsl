@@ -1,13 +1,16 @@
 // The lock screen's wallpaper, in one pass: the entrance ring, then three
-// randomised surface ripples that keep cycling for as long as the lock is up.
+// randomised surface ripples that keep cycling for as long as the lock is up
+// and the screen is powered on.
 //
 // s.a.x entrance progress (0..1) · s.a.y peak displacement, in texture units
 // s.a.z rings across the surface · s.a.w how much of the light is left after the
 // darkening (58 % black over it: 0.42)
+// s.b.x gated scene clock (`prop time`, spun only while `locked and screen_on`)
 //
-// Once the entrance reaches 1 its envelope is exactly zero, so the resting
-// image is pixel-exact between pulses. The random pulses never stop while the
-// scene is painting; their timing comes from s.time, not from a timer.
+// Does NOT read the built-in shader clock directly: reading it keeps Pleamar
+// painting continuously even when `screen_on` is false (DPMS off), which submits
+// frames to an off monitor and grows niri's heap. Driving the waves from `s.b.x`
+// lets the lock scene rest at 0 fps as soon as DPMS turns off.
 
 const TAU: f32 = 6.2831853;
 
@@ -46,27 +49,28 @@ fn shade(s: Shader) -> vec4<f32> {
     centred.x = centred.x * aspect;
     let dist = length(centred);
 
+    let t = s.b.x;
+
     // The entrance: one ring leaving the centre and settling.
     let front = s.a.x * 0.85;
     let band = exp(-28.0 * (dist - front) * (dist - front));
     let decay = 1.0 - smoothstep(0.55, 1.0, s.a.x);
     let envelope = band * decay;
-    let entry_phase = (dist - front) * s.a.z * TAU - s.time * 3.6;
+    let entry_phase = (dist - front) * s.a.z * TAU - t * 3.6;
     var offset = vec2<f32>(0.0, 0.0);
     var dir = vec2<f32>(0.0, 0.0);
     if (dist > 0.0001) { dir = centred / dist; }
     dir.x = dir.x / aspect;
     offset += dir * sin(entry_phase) * s.a.y * envelope;
 
-    // Always-on water: a shallow ambient tide plus three independent random
-    // ripples while locked with the screen on (`spin time` pauses on DPMS off).
+    // Always-on water while locked with the screen on (`spin time` pauses on DPMS off).
     offset += vec2<f32>(
-        sin(uv.y * 8.0 + s.time * 0.45),
-        cos(uv.x * 6.5 + s.time * 0.34)
+        sin(uv.y * 8.0 + t * 0.45),
+        cos(uv.x * 6.5 + t * 0.34)
     ) * 0.0012;
-    offset += ripple(uv, aspect, s.time, 1.0);
-    offset += ripple(uv, aspect, s.time, 2.7);
-    offset += ripple(uv, aspect, s.time, 5.9);
+    offset += ripple(uv, aspect, t, 1.0);
+    offset += ripple(uv, aspect, t, 2.7);
+    offset += ripple(uv, aspect, t, 5.9);
 
     var sample_uv = uv + offset;
     // A sample pushed outside the image would smear an edge pixel: mirror it back instead.

@@ -1,8 +1,8 @@
 //  Vertical liquid-fluid capsule gauge for top-bar CPU & Memory monitors.
 //  Liquid fills from bottom to top with dual sloshing horizontal meniscus waves.
 //
-//  Does NOT read `s.time` directly: driven by a gated `spin` clock in `s.b.w`
-//  (wrapped modulo 20*pi) so the scene can rest at 0 fps when locked, DPMS off,
+//  Does NOT read the built-in shader clock directly: driven by a gated `spin`
+//  clock in `s.b.w` (wrapped modulo 20*pi) so the scene can rest at 0 fps when
 //  hidden, or under reduced motion.  All wave angular frequencies are constant
 //  multiples of 0.1 so level/hover changes never cause phase jumps (twitching)
 //  and wrapping at 20*pi is seamless.

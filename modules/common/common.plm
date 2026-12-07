@@ -130,7 +130,7 @@ part Common {
             at: x, y
             size: w, h
             corner: corner
-            show: panel_water_on and panel_water_strength > 0.5
+            show: panel_water_on and panel_water_strength > 0.5 and screen_on and not session_locked
             values: pb.style * 10 + if(panel_water_on and panel_water_strength > 0.5 and panel_water_pointer > 0.5 and (pointer.x - pb.ox) / pb.sc - x >= 0 and (pointer.x - pb.ox) / pb.sc - x <= w and (pointer.y - pb.oy) / pb.sc - y >= 0 and (pointer.y - pb.oy) / pb.sc - y <= h, 1 + clamp(((pointer.x - pb.ox) / pb.sc - x) / max(w, 1), 0.0001, 0.9998), 0), clamp(panel_water_strength / 100, 0, 1), if(motion.reduced, 0, clamp(panel_water_speed / 100, 0, 2)), clamp(panel_water_color_mix / 100, 0, 1), if(panel_water_on and panel_water_strength > 0.5 and panel_water_pointer > 0.5 and (pointer.x - pb.ox) / pb.sc - x >= 0 and (pointer.x - pb.ox) / pb.sc - x <= w and (pointer.y - pb.oy) / pb.sc - y >= 0 and (pointer.y - pb.oy) / pb.sc - y <= h, clamp(round(panel_water_pointer), 0, 100) * 2 + clamp(((pointer.y - pb.oy) / pb.sc - y) / max(h, 1), 0.0001, 0.9998), 0), pb.wd1, pb.wd2, pb.wd3
             colors: primary, secondary
         }

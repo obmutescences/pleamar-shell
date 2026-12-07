@@ -206,7 +206,7 @@ scene Lockscreen {
                 pivot: cx, cy
                 scale: 1.06 - 0.06 * ease_w
                 group {
-                    shader: lockwave, e, 0.035, 2.2, 0.42
+                    shader: lockwave, e, 0.035, 2.2, 0.42, time
                     image wall_sharp { at: ox, oy; size: w, h; fit: cover; opacity: 1 - clamp(spr_b, 0, 1) }
                     image wall_blur { at: ox, oy; size: w, h; fit: cover; opacity: clamp(spr_b, 0, 1) }
                     box { from: ox, oy; size: w, h; color: deep; opacity: 1 - has_wall }
