@@ -177,8 +177,9 @@ part Notifications {
         anchor: top
         margin: 0, 0, 0, 0
         level: overlay
+        keyboard: none
         open: (nt_has and nt_drift) or nt_p > 0.01
-        rate: 120, 30 while screen_on and not session_locked and quiet and not (nt_has and nt_drift), 1 while not screen_on or session_locked
+        rate: 60, 30 while screen_on and not session_locked and quiet and not (nt_has and nt_drift), 1 while not screen_on or session_locked
 
         let nt.w = 294
         let nt.gap = 56

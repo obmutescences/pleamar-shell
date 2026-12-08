@@ -412,7 +412,8 @@ part CenterPanel {
             text r.sub { at: 48, 32; anchor: left center; size: 9.5; color: faint; width: 174; lines: 1; show: r.has_sub; family: "Space Grotesk" }
             text "›" { at: 244, 25; anchor: center; size: 17; weight: 700; color: if(chosen, ct.primary, ct.secondary); opacity: if(chosen, 92%, 48%); family: "Space Grotesk" }
             zone box tray_hit { from: 0, 2; size: 268, 46; corner: 12; cursor: pointer; label: r.name }
-            on press tray_hit { emit ui_sound; emit activate(r.index) }
+            on press tray_hit while not chosen { emit ui_sound; emit menu(r.index) }
+            on press tray_hit while chosen { emit ui_sound; emit activate(r.index) }
             on hover tray_hit for 140ms { emit menu(r.index) }
             on press right tray_hit { emit ui_sound; emit menu(r.index) }
         }
@@ -448,7 +449,7 @@ part CenterPanel {
     }
 
     //  ── Panel Container + Backdrop ───────────────────────────────────────
-    zone box ct_shield { from: 0, 0; size: 1120, 720; active: center_open; label: "Centre panel" }
+    zone box ct_shield { from: 0, 0; size: 1120, 720; active: center_open; role: region; label: "Centre panel" }
     on press ct_shield { center_open = center_open }
     clip inset 0 box { from: 0, 0; size: 1120, 720; corner: 26 }
     PanelBackdrop(0, 0, 1120, 720, 26, ct.px, notch_clock_h)
@@ -1317,7 +1318,7 @@ part CenterPanel {
             text "SYSTEM TRAY" { at: 36, 120; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             text "Hover or right-click an item for menu actions." { at: 36, 138; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
 
-            zone box ct_tray_shield { from: 36, 152; size: 1048, 500; active: tray_menu_open; label: "Close tray menu" }
+            zone box ct_tray_shield { from: 36, 152; size: 1048, 500; active: tray_menu_open; role: region; label: "Close tray menu" }
             on press ct_tray_shield { emit center_tray_menu_close }
 
             //  Left Pane: Applications Crystal Glass Card
@@ -1959,7 +1960,7 @@ part CenterPanel {
         show: center_open and (center_power_confirm >= 0 or ct_power_p > 0.01)
         opacity: ct_power_p
         box { from: 0, 0; size: 1120, 720; corner: 26; color: #00000060 }
-        zone box ct_power_shield { from: 0, 0; size: 1120, 720; active: center_power_confirm >= 0; label: "Dismiss session confirmation" }
+        zone box ct_power_shield { from: 0, 0; size: 1120, 720; active: center_power_confirm >= 0; role: region; label: "Dismiss session confirmation" }
         on press ct_power_shield { emit center_power_cancel }
         group {
             move: 260, 215
@@ -1988,7 +1989,7 @@ part CenterPanel {
     group {
         show: center_open and audio_pick_open and center_tab == 4
         box { from: 0, 0; size: 1120, 720; corner: 26; color: #00000075 }
-        zone box ap_shield { from: 0, 0; size: 1120, 720; label: "Close output picker" }
+        zone box ap_shield { from: 0, 0; size: 1120, 720; role: region; label: "Close output picker" }
         on press ap_shield { audio_pick_open = false }
     }
 }

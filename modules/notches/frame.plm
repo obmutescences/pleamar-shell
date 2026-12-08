@@ -114,7 +114,7 @@ part NotchFrame {
         reserve: 0
         level: top, overlay while panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift)
         open: true
-        rate: 90, 60 while screen_on and not session_locked and music_frame_on and music_on, 60 while screen_on and not session_locked and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 15 while screen_on and not session_locked and quiet, 1 while not screen_on or session_locked
+        rate: 90, 60 while screen_on and not session_locked and music_frame_on and music_on, 60 while screen_on and not session_locked and (input.idle <= 3 or (cp_np > 0.01 and cp_np < 0.99) or (ct_np > 0.01 and ct_np < 0.99) or (la_p > 0.01 and la_p < 0.99) or (ntc_p > 0.01 and ntc_p < 0.99) or (td_np > 0.01 and td_np < 0.99)) and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 20 while screen_on and not session_locked and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 15 while screen_on and not session_locked and quiet, 1 while not screen_on or session_locked
         keyboard: exclusive while launch_open or center_open or panel_open or nt_center or todo_open
 
         let nf.w = notch_frame.width
@@ -695,6 +695,9 @@ part NotchFrame {
         zone box nf_clock { from: nf.cx - nf.clock_w / 2, 0; size: nf.clock_w, nf.clock_h; corner: 20; cursor: pointer; role: button; label: "Open centre panel" }
         on press nf_clock { ripple nf_clock; emit ui_sound; emit center_toggle }
         on key Escape while nt_center { nt_center = false }
+        on key Escape while panel_open { emit settings_close }
+        on key Alt+f while panel_open { emit cp_hints }
+        on key Alt+f while center_open { emit ct_hints }
 
         zone box nf_cpu_hit { from: nf.cpu_x - 4, 0; size: max(1, nf_w_cpu + 8), nf.clock_h; corner: 12; cursor: pointer; active: nf_m_cpu; role: button; label: "Open system monitor" }
         on press nf_cpu_hit { ripple nf_cpu_hit; emit ui_sound; emit ipc_open_center(1) }
@@ -714,11 +717,29 @@ part NotchFrame {
             NotchDrawerContent(cp_np, 860, nf.settings_h, 5) {
                 include "../settings/panel.plm" while panel_open or cp_np > 0.01
             }
+            hints cp_hints { keys: "asdfghjklqweruiop"; wait: 900ms; max: 40 }
+            group {
+                show: panel_open and cp_hints.count > 0
+                for h in cp_hints {
+                    box { from: h.x - 13, h.y - 9; size: 26, 18; corner: 6; color: if(h.lit > 0.5, primary, deep); opacity: if(h.lit > 0.5, 96%, 62%) }
+                    box { from: h.x - 13, h.y - 9; size: 26, 18; corner: 6; stroke: 1; color: if(h.lit > 0.5, ink, faint); opacity: if(h.lit > 0.5, 55%, 28%) }
+                    text "{upper(h.key)}" { at: h.x, h.y; anchor: center; size: 10; weight: 700; color: if(h.lit > 0.5, deep, faint); family: "Space Grotesk" }
+                }
+            }
         }
         group {
             show: center_open or ct_np > 0.01
             NotchDrawerContent(ct_np, 1120, nf.center_h, 5) {
                 include "../center/panel.plm" while center_open or ct_np > 0.01
+            }
+            hints ct_hints { keys: "asdfghjklqweruiop"; wait: 900ms; max: 48 }
+            group {
+                show: center_open and ct_hints.count > 0
+                for h in ct_hints {
+                    box { from: h.x - 13, h.y - 9; size: 26, 18; corner: 6; color: if(h.lit > 0.5, primary, deep); opacity: if(h.lit > 0.5, 96%, 62%) }
+                    box { from: h.x - 13, h.y - 9; size: 26, 18; corner: 6; stroke: 1; color: if(h.lit > 0.5, ink, faint); opacity: if(h.lit > 0.5, 55%, 28%) }
+                    text "{upper(h.key)}" { at: h.x, h.y; anchor: center; size: 10; weight: 700; color: if(h.lit > 0.5, deep, faint); family: "Space Grotesk" }
+                }
             }
         }
         group {

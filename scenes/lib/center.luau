@@ -19,8 +19,11 @@ local audio_watched = false
 local audio_app_ids = {}
 local audio_app_rows = {}
 local audio_app_busy = false
+local audio_apps_native = false
+local audio_apps_sig = ""
 local app_vol_pending = {}
 local app_vol_timer = false
+local sync_media_pos = nil
 local tray_keys = {}
 local tray_menu_key = nil
 local tray_menu_ids = {}
@@ -899,16 +902,24 @@ end
 
 local function flush_app_vols()
     app_vol_timer = false
-    local cmds = {}
+    local fallback = {}
     for id, vol in pairs(app_vol_pending) do
-        cmds[#cmds + 1] = string.format("wpctl set-volume %d %.3f >/dev/null 2>&1", id, vol)
+        local handled = false
+        if audio_apps_native then
+            handled = pcall(sys.call, "audio.app_volume", id, clamp(vol, 0, 1))
+        end
+        if not handled then
+            fallback[#fallback + 1] = string.format("wpctl set-volume %d %.3f >/dev/null 2>&1", id, vol)
+        end
     end
     app_vol_pending = {}
-    if #cmds == 0 then return end
-    run("sh", { "-c", table.concat(cmds, "; ") }, function() end)
+    audio_apps_sig = ""
+    if #fallback == 0 then return end
+    run("sh", { "-c", table.concat(fallback, "; ") }, function() end)
 end
 
 local function refresh_audio_apps()
+    if audio_apps_native then return end
     if audio_app_busy or next(app_vol_pending) ~= nil then return end
     audio_app_busy = true
     local root = root_of and root_of() or ""
@@ -995,6 +1006,7 @@ local function open(tab)
     refresh_weather()
     refresh_audio_outputs()
     if n == 4 then refresh_audio_apps() end
+    if sync_media_pos then sync_media_pos() end
     refresh_sys()
 end
 
@@ -1208,8 +1220,13 @@ function M.start(root_getter)
         local idx = math.floor(number(i, -1)) + 1
         local id = audio_app_ids[idx]
         if not id or not audio_app_rows[idx] then return end
-        audio_app_rows[idx].muted = not audio_app_rows[idx].muted
+        local want = not audio_app_rows[idx].muted
+        audio_app_rows[idx].muted = want
         model.audio_apps = audio_app_rows
+        audio_apps_sig = ""
+        if audio_apps_native and pcall(sys.call, "audio.app_mute", id, want) then
+            return
+        end
         wpcall(string.format("set-mute %d toggle", id))
         after(180, refresh_audio_apps)
     end)
@@ -1251,21 +1268,59 @@ function M.start(root_getter)
     end)
 
     sys.watch("audio", function(a)
-        if type(a) ~= "table" or type(a.outputs) ~= "table" then return end
-        local rows, ids, current = {}, {}, "Default sink"
-        for i, o in ipairs(a.outputs) do
-            if i > 8 then break end
-            local name = tostring(o.name or "Output")
-            local cur = truthy(o.default)
-            rows[#rows + 1] = { name = name, current = cur }
-            ids[#ids + 1] = o.id
-            if cur then current = name end
+        if type(a) ~= "table" then return end
+        if type(a.outputs) == "table" then
+            local rows, ids, current = {}, {}, "Default sink"
+            for i, o in ipairs(a.outputs) do
+                if i > 8 then break end
+                local name = tostring(o.name or "Output")
+                local cur = truthy(o.default)
+                rows[#rows + 1] = { name = name, current = cur }
+                ids[#ids + 1] = o.id
+                if cur then current = name end
+            end
+            if #rows > 0 then
+                audio_watched = true
+                audio_out_ids = ids
+                model.audio_outputs = rows
+                text.audio_out_name = current
+            end
         end
-        if #rows > 0 then
-            audio_watched = true
-            audio_out_ids = ids
-            model.audio_outputs = rows
-            text.audio_out_name = current
+        if type(a.apps) == "table" then
+            audio_apps_native = true
+            if next(app_vol_pending) == nil then
+                local ids, rows, sig = {}, {}, {}
+                for i, item in ipairs(a.apps) do
+                    if i > 8 then break end
+                    local oid = math.floor(number(item.id, -1))
+                    if oid >= 0 then
+                        local name = tostring(item.name or "")
+                        if name == "" then name = tostring(item.binary or "") end
+                        if name == "" then name = "Application" end
+                        local media = tostring(item.title or "")
+                        local vol = clamp(number(item.volume, 1), 0, 1.5)
+                        local muted = truthy(item.muted)
+                        local active = truthy(item.playing)
+                        ids[#ids + 1] = oid
+                        rows[#rows + 1] = {
+                            name = name,
+                            media = media,
+                            vol = vol,
+                            muted = muted,
+                            active = active,
+                        }
+                        sig[#sig + 1] = string.format("%d:%.2f:%d:%d:%s:%s", oid, vol, muted and 1 or 0, active and 1 or 0, name, media)
+                    end
+                end
+                local new_sig = table.concat(sig, "|")
+                if new_sig ~= audio_apps_sig then
+                    audio_apps_sig = new_sig
+                    audio_app_ids = ids
+                    audio_app_rows = rows
+                    model.audio_apps = rows
+                    fact.audio_apps_count = #rows
+                end
+            end
         end
     end)
 
@@ -1275,10 +1330,40 @@ function M.start(root_getter)
         local mp_player = ""
         local mp_playing = false
         local mp_quiet = 0
+        local mp_native_pos = false
+        local mp_base_pos = 0
+        local mp_base_t = 0
+        local mp_rate = 1
+        local mp_last_pos = -1
+        local mp_last_art = ""
+        local seek_pending = nil
+        local seek_timer = false
+
+        local function wall_now()
+            return os.clock and os.clock() or os.time()
+        end
 
         local function mpris_bin()
             local root = root_of and root_of() or ""
             return root ~= "" and (root .. "/bin/pleamar-mpris") or "pleamar-mpris"
+        end
+
+        local function publish_pos(v)
+            local len = number(fact.ct_media_len_s, 0)
+            local sec = len > 0 and clamp(v, 0, len) or math.max(0, v)
+            local rounded = math.floor(sec + 0.5)
+            if rounded == mp_last_pos then return end
+            mp_last_pos = rounded
+            fact.ct_media_pos = sec
+            text.ct_media_pos_txt = clock_len(sec)
+        end
+
+        local function current_pos()
+            local p = mp_base_pos
+            if mp_playing and mp_base_t > 0 then
+                p = p + math.max(0, wall_now() - mp_base_t) * mp_rate
+            end
+            return p
         end
 
         local function fetch_art(player, seq_expected)
@@ -1294,16 +1379,30 @@ function M.start(root_getter)
         end
 
         local function read_pos()
+            if mp_native_pos then
+                if truthy(fact.ct_has_track) and mp_quiet <= 0 then
+                    publish_pos(current_pos())
+                end
+                return
+            end
             if not truthy(fact.ct_has_track) or mp_quiet > 0 then return end
             local cmd = shq(mpris_bin()) .. " pos " .. shq(mp_player)
             run("sh", { "-c", cmd }, function(out, code)
                 if mp_quiet > 0 or code ~= 0 then return end
                 local v = tonumber((tostring(out or "")):match("[%d%.]+"))
-                if v then
-                    fact.ct_media_pos = v
-                    text.ct_media_pos_txt = clock_len(v)
-                end
+                if v then publish_pos(v) end
             end)
+        end
+
+        local function flush_seek()
+            seek_timer = false
+            local sec = seek_pending
+            seek_pending = nil
+            if sec == nil then return end
+            if not pcall(sys.call, "media.seek", sec) then
+                local cmd = shq(mpris_bin()) .. " seek " .. shq(mp_player) .. " " .. string.format("%.2f", sec)
+                run("sh", { "-c", cmd }, function() end)
+            end
         end
 
         sys.watch("media", function(m)
@@ -1321,18 +1420,25 @@ function M.start(root_getter)
             if not has then
                 art_seq = art_seq + 1
                 last_song = ""
+                mp_last_art = ""
+                mp_last_pos = -1
+                mp_base_pos = 0
+                mp_base_t = 0
                 text.ct_art_path = ""
                 fact.ct_art_on = false
                 fact.ct_media_pos = 0
                 text.ct_media_pos_txt = "0:00"
                 return
             end
+
             local key = player .. "|" .. title .. "|" .. artist
-            if key ~= last_song then
+            local song_changed = (key ~= last_song)
+            if song_changed then
                 local first = last_song == ""
                 last_song = key
+                mp_last_art = ""
+                mp_last_pos = -1
                 art_seq = art_seq + 1
-                local seq = art_seq
                 fact.ct_art_on = false
                 text.ct_art_path = ""
                 fact.ct_media_pos = 0
@@ -1340,29 +1446,69 @@ function M.start(root_getter)
                 if not first then
                     fact.ct_track_tick = number(fact.ct_track_tick, 0) + 1
                 end
+            end
+
+            if m.position ~= nil then
+                mp_native_pos = true
+                if mp_quiet <= 0 then
+                    mp_base_pos = math.max(0, number(m.position, 0))
+                    mp_base_t = wall_now()
+                    mp_rate = clamp(number(m.rate, 1), 0, 4)
+                    if truthy(fact.center_open) and screen_active() then
+                        publish_pos(mp_base_pos)
+                    end
+                end
+            elseif song_changed then
+                after(200, read_pos)
+            end
+
+            local art = tostring(m.art or "")
+            if art ~= "" and art:sub(1, 1) == "/" then
+                if art ~= mp_last_art or not truthy(fact.ct_art_on) then
+                    mp_last_art = art
+                    text.ct_art_path = art
+                    fact.ct_art_on = true
+                end
+            elseif song_changed or (art ~= "" and art ~= mp_last_art) then
+                mp_last_art = art
+                local seq = art_seq
                 fetch_art(player, seq)
                 after(1200, function()
                     if seq == art_seq and not truthy(fact.ct_art_on) then
                         fetch_art(player, seq)
                     end
                 end)
-                after(200, read_pos)
             end
         end)
 
-        on("center_media_seek", function(frac)
+        on("center_media_seek", function(sec_in)
             local len = number(fact.ct_media_len_s, 0)
             if len <= 0 then return end
-            local sec = clamp(number(frac, 0), 0, 1) * len
-            fact.ct_media_pos = sec
-            text.ct_media_pos_txt = clock_len(sec)
+            local sec = clamp(number(sec_in, 0), 0, len)
+            mp_base_pos = sec
+            mp_base_t = wall_now()
+            mp_last_pos = -1
+            publish_pos(sec)
             mp_quiet = 2
-            local cmd = shq(mpris_bin()) .. " seek " .. shq(mp_player) .. " " .. string.format("%.2f", sec)
-            run("sh", { "-c", cmd }, function() end)
+            seek_pending = sec
+            if not seek_timer then
+                seek_timer = true
+                after(50, flush_seek)
+            end
         end)
 
+        sync_media_pos = function()
+            if not truthy(fact.ct_has_track) then return end
+            if mp_native_pos then
+                mp_last_pos = -1
+                publish_pos(current_pos())
+            else
+                after(120, read_pos)
+            end
+        end
+
         on("fact:center_open", function(v)
-            if truthy(v) then after(120, read_pos) end
+            if truthy(v) then sync_media_pos() end
         end)
 
         every(1000, function()
@@ -1451,6 +1597,9 @@ function M.start(root_getter)
         local row = math.floor(number(i, 0)) + 1
         local key = tray_keys[row]
         if not key then return end
+        if truthy(fact.tray_menu_open) and tray_menu_key == key and math.floor(number(fact.tray_menu_row, -1)) == row - 1 then
+            return
+        end
         local menu = sys.ask("tray.menu", key)
         if type(menu) ~= "table" or #menu == 0 then
             --  Some old items only have the app's own menu.

@@ -1,6 +1,6 @@
 --- a/src/platform/wayland.rs
 +++ b/src/platform/wayland.rs
-@@ -1624,7 +1624,16 @@
+@@ -1730,7 +1730,16 @@
                  self.placed.push(Placed { id, which, role, output: output.clone(), viewport, _fractional_scale: fractional_scale, scale: 1.0, size: (0, 0), pending: Some((surface, name.clone(), mhz)), backdrop });
                  continue;
              }

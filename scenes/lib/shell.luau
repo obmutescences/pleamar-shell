@@ -1081,11 +1081,43 @@ function M.start(layout)
         { "dialog-information", "Info" }, { "complete", "Done" }, { "device-added", "Device" },
         { "alarm-clock-elapsed", "Alarm" }, { "dialog-warning", "Warning" },
     }
-    local nt_hist, nt_seen, nt_queue = {}, {}, {}
+    local apps_by_id = {}
+    local nt_hist, nt_seen, nt_seen_order, nt_queue = {}, {}, {}, {}
     local nt_now, nt_first = nil, true
     local nt_timer, nt_total, nt_left = nil, 6, 6
     local function nt_clean(v)
         return ((v or ""):gsub("<[^>]*>", ""):gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">"))
+    end
+    local function resolve_nt_meta(n)
+        local raw_app = nt_clean(n.app):gsub("^%s+", ""):gsub("%s+$", "")
+        local raw_icon = tostring(n.icon or "")
+        local desk = tostring(n.desktop or ""):gsub("%.desktop$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local matched = nil
+        if desk ~= "" then
+            matched = apps_by_id[string.lower(desk)]
+        end
+        if not matched and raw_app ~= "" then
+            matched = apps_by_id[string.lower(raw_app)]
+        end
+        local app_name = raw_app
+        if app_name == "" then
+            if matched then
+                local ln = nt_clean(matched.local_name):gsub("^%s+", ""):gsub("%s+$", "")
+                local nm = nt_clean(matched.name):gsub("^%s+", ""):gsub("%s+$", "")
+                app_name = ln ~= "" and ln or nm
+            elseif desk ~= "" then
+                app_name = desk:match("([^%.]+)$") or desk
+            end
+        end
+        if app_name == "" then app_name = "System" end
+        local icon = raw_icon
+        if icon == "" and matched and tostring(matched.icon or "") ~= "" then
+            icon = tostring(matched.icon)
+        end
+        if icon == "" and tostring(n.image or "") ~= "" then
+            icon = tostring(n.image)
+        end
+        return app_name, icon
     end
     local function nt_clock(t)
         if type(t) == "number" and t > 0 then return os.date("%H:%M", t) end
@@ -1100,9 +1132,10 @@ function M.start(layout)
         model.nt_history = rows
     end
     local function nt_add_hist(n)
+        local app_name = resolve_nt_meta(n)
         table.insert(nt_hist, 1, {
             id = n.id,
-            app = nt_clean(n.app ~= "" and n.app or "System"),
+            app = app_name,
             title = nt_clean(n.title ~= "" and n.title or "Notification"),
             body = nt_clean(n.body),
             when = nt_clock(n.time), urgent = tostring(n.urgency) == "critical" or tostring(n.urgency) == "2",
@@ -1167,12 +1200,13 @@ function M.start(layout)
         fact.nt_timed = false
         fact.nt_left = 1
         text.nt_countdown = ""
+        local app_name, icon_path = resolve_nt_meta(n)
         fact.nt_urgent = tostring(n.urgency) == "critical" or tostring(n.urgency) == "2"
-        text.nt_app = nt_clean(n.app ~= "" and n.app or "System"):upper()
+        text.nt_app = app_name:upper()
         text.nt_title = nt_clean(n.title ~= "" and n.title or "Notification")
         text.nt_body = nt_clean(n.body)
         text.nt_time = nt_clock(n.time)
-        text.nt_icon = tostring(n.icon or "")
+        text.nt_icon = icon_path
         fact.nt_icon_on = text.nt_icon ~= ""
         fact.nt_new = number(fact.nt_new, 0) + 1
         local acts = {}
@@ -1209,11 +1243,14 @@ function M.start(layout)
     end)
     local nt_watch = sys.watch("notifications", function(list)
         if not list then return end
+        local active_ids = {}
         local oldest = true
         for i = #list, 1, -1 do
             local n = list[i]
+            active_ids[n.id] = true
             if not nt_seen[n.id] then
                 nt_seen[n.id] = true
+                nt_seen_order[#nt_seen_order + 1] = n.id
                 nt_add_hist(n)
                 if nt_first then
                     pcall(sys.call, "notifications.dismiss", n.id)   -- backlog from before login
@@ -1224,6 +1261,21 @@ function M.start(layout)
                 end
                 oldest = false
             end
+        end
+        --  Keep `nt_seen` bounded across long uptimes while never forgetting
+        --  IDs still present in the compositor's live notification list.
+        if #nt_seen_order > 256 then
+            local keep = {}
+            local cut = #nt_seen_order - 192
+            for idx = 1, #nt_seen_order do
+                local id = nt_seen_order[idx]
+                if idx > cut or active_ids[id] then
+                    keep[#keep + 1] = id
+                else
+                    nt_seen[id] = nil
+                end
+            end
+            nt_seen_order = keep
         end
         nt_first = false
         nt_pump()
@@ -1904,6 +1956,18 @@ function M.start(layout)
 
     local watched = sys.watch("apps", function(list)
         all_apps = list or {}
+        local idx = {}
+        for _, a in ipairs(all_apps) do
+            local id = tostring(a.id or ""):gsub("%.desktop$", "")
+            if id ~= "" then idx[string.lower(id)] = a end
+            local wm = tostring(a.wmclass or "")
+            if wm ~= "" and not idx[string.lower(wm)] then idx[string.lower(wm)] = a end
+        end
+        for _, a in ipairs(all_apps) do
+            local nm = tostring(a.name or "")
+            if nm ~= "" and not idx[string.lower(nm)] then idx[string.lower(nm)] = a end
+        end
+        apps_by_id = idx
         if truthy(fact.launch_open) then search_now() end
     end)
     if not watched then log("the apps service is not available") end
