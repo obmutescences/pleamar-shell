@@ -29,7 +29,7 @@ part ConfigPanel {
     let cp.vh = 616
     let cp.rx = 804
     let cp.nav_y = 104
-    let cp.nav_step = 28
+    let cp.nav_step = 26.5
     let cp.sx = screen.width / 2 - 430
 
     //  Header gear ratchet animation: each page change rotates one 45° click.
@@ -38,10 +38,11 @@ part ConfigPanel {
     follow cp_gear_rot = cp_gear_n * 45
 
     //  Sidebar dual-edge jelly thumb + group heading highlight.
-    //  Pages 0..12: 0 Music, 1 Glass, 2 Bar, 3 Font, 4 Wallpaper, 5 Notifications,
-    //  6 Motion, 7 Lock, 8 Idle, 9 Weather (System), 10 Theme, 11 Countdown (Widgets), 12 Weather (Widgets).
-    let cp.nav_slot = pick(settings_page, 4, 2, 6, 7, 1, 9, 8, 14, 15, 17, 3, 11, 12)
-    let cp.grp_slot = pick(settings_page, 0, 0, 1, 1, 0, 1, 1, 3, 3, 4, 0, 2, 2)
+    //  Pages 0..13: 0 Music, 1 Glass, 2 Bar, 3 Font, 4 Wallpaper, 5 Notifications,
+    //  6 Motion, 7 Lock, 8 Idle, 9 Weather (System), 10 Theme, 11 Countdown (Widgets),
+    //  12 Weather (Widgets), 13 Keycast (Widgets).
+    let cp.nav_slot = pick(settings_page, 4, 2, 6, 7, 1, 9, 8, 15, 16, 18, 3, 11, 12, 13)
+    let cp.grp_slot = pick(settings_page, 0, 0, 1, 1, 0, 1, 1, 3, 3, 4, 0, 2, 2, 2)
     prop cp_nav_ld = 2 ~sp_lead
     prop cp_nav_tl = 2 ~sp_trail
     prop cp_grp = 0 ~sp_calm
@@ -131,6 +132,13 @@ part ConfigPanel {
     measure m_br_dcs
     measure m_wg_wx
     measure m_wg_wxs
+    measure m_wg_kc
+    measure m_wg_kcpin
+    measure m_wg_kcst
+    measure m_wg_kcmd
+    measure m_wg_kcpos
+    measure m_wg_kcsz
+    measure m_wg_kcto
     measure m_br_snd
     measure m_wp_auto
     measure m_wp_min
@@ -223,6 +231,8 @@ part ConfigPanel {
     let cp.idle_lock_pct = clamp(idle_lock_i / 16, 0, 1)
     let cp.idle_off_pct = clamp(idle_off_i / 16, 0, 1)
     let wp.min_pct = clamp((wall_minutes - 1) / 59, 0, 1)
+    let cp.kc_sz_pct = clamp((kc_scale - 70) / 110, 0, 1)
+    let cp.kc_to_pct = clamp((kc_timeout - 1) / 4, 0, 1)
 
     //  Reactive hooks for page switches and drawer visibility.
     on change panel_open while panel_open {
@@ -415,11 +425,11 @@ part ConfigPanel {
         }
         text "Settings" { at: 70, 44; anchor: left center; size: 23; weight: 700; color: ink; family: "Space Grotesk" }
         text "·" { at: 182, 44; anchor: center; size: 16; color: faint; opacity: 55% }
-        text pick(settings_page, "LOOK", "LOOK", "SHELL", "SHELL", "LOOK", "SHELL", "SHELL", "SCREEN", "SCREEN", "SYSTEM", "LOOK", "WIDGETS", "WIDGETS") {
+        text pick(settings_page, "LOOK", "LOOK", "SHELL", "SHELL", "LOOK", "SHELL", "SHELL", "SCREEN", "SCREEN", "SYSTEM", "LOOK", "WIDGETS", "WIDGETS", "WIDGETS") {
             at: 198, 45; anchor: left center; size: 12.5; weight: 700; color: faint; family: "Space Grotesk"; measure: cp_parent
         }
         text "›" { at: 207 + cp_parent.width, 44; anchor: center; size: 14; color: faint; opacity: 50% }
-        text pick(settings_page, "Frame music", "Glass", "Bar", "Font", "Wallpaper", "Notifications", "Motion", "Lock screen", "Idle", "Weather", "Theme", "Countdown", "Weather") {
+        text pick(settings_page, "Frame music", "Glass", "Bar", "Font", "Wallpaper", "Notifications", "Motion", "Lock screen", "Idle", "Weather", "Theme", "Countdown", "Weather", "Keycast") {
             at: 217 + cp_parent.width, 45; anchor: left center; size: 14; weight: 700; color: cp.mint; family: "Space Grotesk"
         }
 
@@ -437,16 +447,16 @@ part ConfigPanel {
 
         //  Dual-edge stretching crystal-glass active indicator pill.
         let nav_top = cp.nav_y + min(cp_nav_ld, cp_nav_tl) * cp.nav_step + 1
-        let nav_bot = cp.nav_y + max(cp_nav_ld, cp_nav_tl) * cp.nav_step + 27
-        let nav_h = max(26, nav_bot - nav_top)
+        let nav_bot = cp.nav_y + max(cp_nav_ld, cp_nav_tl) * cp.nav_step + 25.5
+        let nav_h = max(24.5, nav_bot - nav_top)
         GlassPrism(38, nav_top, 174, nav_h, 9, 0, 1)
         box { from: 41.5, nav_top + 6; size: 2.8, max(12, nav_h - 12); corner: 1.4; color: cp.mint; opacity: 96% }
 
         //  0: LOOK
         let g0 = clamp(1 - abs(cp_grp - 0), 0, 1)
-        text "LOOK" { at: 44, cp.nav_y + 14; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g0); family: "Space Grotesk" }
-        line { from: 88, cp.nav_y + 14; to: 204, cp.nav_y + 14; width: 1; color: mix(faint, cp.mint, g0); opacity: 24% + 24% * g0 }
-        zone box cp_group_look { from: 38, cp.nav_y; size: 174, 28; corner: 10; cursor: pointer; label: "Look group" }
+        text "LOOK" { at: 44, cp.nav_y + 13; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g0); family: "Space Grotesk" }
+        line { from: 88, cp.nav_y + 13; to: 204, cp.nav_y + 13; width: 1; color: mix(faint, cp.mint, g0); opacity: 24% + 24% * g0 }
+        zone box cp_group_look { from: 38, cp.nav_y; size: 174, 26; corner: 10; cursor: pointer; label: "Look group" }
         on press cp_group_look { emit ui_sound; settings_page = 4 }
 
         //  1: Wallpaper (settings_page == 4)
@@ -454,10 +464,10 @@ part ConfigPanel {
             let yy = cp.nav_y + 1 * cp.nav_step
             let on = if(settings_page == 4, 1, 0)
             let hl = max(on, cp_page_wallpaper.hover * 0.5)
-            box { from: 48, yy + 7; size: 16, 12; corner: 3; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            path { at: 50, yy + 17; stroke: 1.4; color: mix(faint, cp.mint, hl); move 0, 0; line 4, -5; line 8, -2; line 12, -6 }
-            text "Wallpaper" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_wallpaper { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 4; label: "Wallpaper settings" }
+            box { from: 48, yy + 6.5; size: 16, 12; corner: 3; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            path { at: 50, yy + 16.5; stroke: 1.4; color: mix(faint, cp.mint, hl); move 0, 0; line 4, -5; line 8, -2; line 12, -6 }
+            text "Wallpaper" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_wallpaper { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 4; label: "Wallpaper settings" }
             on press cp_page_wallpaper { emit ui_sound; settings_page = 4 }
         }
 
@@ -466,10 +476,10 @@ part ConfigPanel {
             let yy = cp.nav_y + 2 * cp.nav_step
             let on = if(settings_page == 1, 1, 0)
             let hl = max(on, cp_page_glass.hover * 0.5)
-            box { from: 48, yy + 7; size: 16, 14; corner: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            line { from: 51, yy + 11; to: 58, yy + 11; width: 1.2; color: mix(faint, cp.mint, hl); opacity: 70% }
-            text "Glass" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_glass { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 1; label: "Glass settings" }
+            box { from: 48, yy + 6; size: 16, 14; corner: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            line { from: 51, yy + 10; to: 58, yy + 10; width: 1.2; color: mix(faint, cp.mint, hl); opacity: 70% }
+            text "Glass" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_glass { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 1; label: "Glass settings" }
             on press cp_page_glass { emit ui_sound; settings_page = 1 }
         }
 
@@ -478,12 +488,12 @@ part ConfigPanel {
             let yy = cp.nav_y + 3 * cp.nav_step
             let on = if(settings_page == 10, 1, 0)
             let hl = max(on, cp_page_theme.hover * 0.5)
-            ellipse { at: 56, yy + 14; radius: 6.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            ellipse { at: 53.5, yy + 12.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
-            ellipse { at: 58.5, yy + 12.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
-            ellipse { at: 56, yy + 16.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Theme" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_theme { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 10; label: "Theme settings" }
+            ellipse { at: 56, yy + 13; radius: 6.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            ellipse { at: 53.5, yy + 11.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
+            ellipse { at: 58.5, yy + 11.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
+            ellipse { at: 56, yy + 15.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
+            text "Theme" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_theme { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 10; label: "Theme settings" }
             on press cp_page_theme { emit ui_sound; settings_page = 10 }
         }
 
@@ -492,20 +502,20 @@ part ConfigPanel {
             let yy = cp.nav_y + 4 * cp.nav_step
             let on = if(settings_page == 0, 1, 0)
             let hl = max(on, cp_page_music.hover * 0.5)
-            line { from: 50, yy + 18; to: 50, yy + 12; width: 2; color: mix(faint, cp.mint, hl) }
-            line { from: 54, yy + 19; to: 54, yy + 8;  width: 2; color: mix(faint, cp.mint, hl) }
-            line { from: 58, yy + 18; to: 58, yy + 10; width: 2; color: mix(faint, cp.mint, hl) }
-            line { from: 62, yy + 19; to: 62, yy + 13; width: 2; color: mix(faint, cp.mint, hl) }
-            text "Frame music" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_music { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 0; label: "Frame music settings" }
+            line { from: 50, yy + 17; to: 50, yy + 11; width: 2; color: mix(faint, cp.mint, hl) }
+            line { from: 54, yy + 18; to: 54, yy + 7;  width: 2; color: mix(faint, cp.mint, hl) }
+            line { from: 58, yy + 17; to: 58, yy + 9;  width: 2; color: mix(faint, cp.mint, hl) }
+            line { from: 62, yy + 18; to: 62, yy + 12; width: 2; color: mix(faint, cp.mint, hl) }
+            text "Frame music" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_music { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 0; label: "Frame music settings" }
             on press cp_page_music { emit ui_sound; settings_page = 0 }
         }
 
         //  5: SHELL
         let g1 = clamp(1 - abs(cp_grp - 1), 0, 1)
-        text "SHELL" { at: 44, cp.nav_y + 5 * cp.nav_step + 14; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g1); family: "Space Grotesk" }
-        line { from: 94, cp.nav_y + 5 * cp.nav_step + 14; to: 204, cp.nav_y + 5 * cp.nav_step + 14; width: 1; color: mix(faint, cp.mint, g1); opacity: 24% + 24% * g1 }
-        zone box cp_group_shell { from: 38, cp.nav_y + 5 * cp.nav_step; size: 174, 28; corner: 10; cursor: pointer; label: "Shell group" }
+        text "SHELL" { at: 44, cp.nav_y + 5 * cp.nav_step + 13; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g1); family: "Space Grotesk" }
+        line { from: 94, cp.nav_y + 5 * cp.nav_step + 13; to: 204, cp.nav_y + 5 * cp.nav_step + 13; width: 1; color: mix(faint, cp.mint, g1); opacity: 24% + 24% * g1 }
+        zone box cp_group_shell { from: 38, cp.nav_y + 5 * cp.nav_step; size: 174, 26; corner: 10; cursor: pointer; label: "Shell group" }
         on press cp_group_shell { emit ui_sound; settings_page = 2 }
 
         //  6: Bar (settings_page == 2)
@@ -513,12 +523,12 @@ part ConfigPanel {
             let yy = cp.nav_y + 6 * cp.nav_step
             let on = if(settings_page == 2, 1, 0)
             let hl = max(on, cp_page_bar.hover * 0.5)
-            box { from: 48, yy + 10; size: 16, 8; corner: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            ellipse { at: 53, yy + 14; radius: 1.1; color: mix(faint, cp.mint, hl) }
-            ellipse { at: 56, yy + 14; radius: 1.1; color: mix(faint, cp.mint, hl) }
-            ellipse { at: 59, yy + 14; radius: 1.1; color: mix(faint, cp.mint, hl) }
-            text "Bar" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_bar { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 2; label: "Bar settings" }
+            box { from: 48, yy + 9; size: 16, 8; corner: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            ellipse { at: 53, yy + 13; radius: 1.1; color: mix(faint, cp.mint, hl) }
+            ellipse { at: 56, yy + 13; radius: 1.1; color: mix(faint, cp.mint, hl) }
+            ellipse { at: 59, yy + 13; radius: 1.1; color: mix(faint, cp.mint, hl) }
+            text "Bar" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_bar { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 2; label: "Bar settings" }
             on press cp_page_bar { emit ui_sound; settings_page = 2 }
         }
 
@@ -527,9 +537,9 @@ part ConfigPanel {
             let yy = cp.nav_y + 7 * cp.nav_step
             let on = if(settings_page == 3, 1, 0)
             let hl = max(on, cp_page_font.hover * 0.5)
-            text "Aa" { at: 56, yy + 14; anchor: center; size: 12; weight: 700; color: mix(faint, cp.mint, hl); family: "Space Grotesk" }
-            text "Font" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_font { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 3; label: "Font settings" }
+            text "Aa" { at: 56, yy + 13; anchor: center; size: 12; weight: 700; color: mix(faint, cp.mint, hl); family: "Space Grotesk" }
+            text "Font" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_font { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 3; label: "Font settings" }
             on press cp_page_font { emit ui_sound; settings_page = 3 }
         }
 
@@ -538,9 +548,9 @@ part ConfigPanel {
             let yy = cp.nav_y + 8 * cp.nav_step
             let on = if(settings_page == 6, 1, 0)
             let hl = max(on, cp_page_motion.hover * 0.5)
-            path { at: 56, yy + 14; stroke: 1.5; color: mix(faint, cp.mint, hl); move -7, 2; curve -2, -6 via -4.5, -6; curve 2, 4 via 0, 4; curve 7, -2 via 4.5, -6 }
-            text "Motion" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_motion { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 6; label: "Motion settings" }
+            path { at: 56, yy + 13; stroke: 1.5; color: mix(faint, cp.mint, hl); move -7, 2; curve -2, -6 via -4.5, -6; curve 2, 4 via 0, 4; curve 7, -2 via 4.5, -6 }
+            text "Motion" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_motion { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 6; label: "Motion settings" }
             on press cp_page_motion { emit ui_sound; settings_page = 6 }
         }
 
@@ -549,17 +559,17 @@ part ConfigPanel {
             let yy = cp.nav_y + 9 * cp.nav_step
             let on = if(settings_page == 5, 1, 0)
             let hl = max(on, cp_page_nt.hover * 0.5)
-            path { at: 56, yy + 14; stroke: 1.4; color: mix(faint, cp.mint, hl); move -5, 4; line -5, -1; curve 5, -1 via 0, -8; line 5, 4; close }
-            ellipse { at: 56, yy + 19.5; radius: 1.4; color: mix(faint, cp.mint, hl) }
-            text "Notifications" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
-            zone box cp_page_nt { from: 38, yy; size: 174, 28; corner: 10; cursor: pointer; role: tab; selected: settings_page == 5; label: "Notifications settings" }
+            path { at: 56, yy + 13; stroke: 1.4; color: mix(faint, cp.mint, hl); move -5, 4; line -5, -1; curve 5, -1 via 0, -8; line 5, 4; close }
+            ellipse { at: 56, yy + 18.5; radius: 1.4; color: mix(faint, cp.mint, hl) }
+            text "Notifications" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_nt { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 5; label: "Notifications settings" }
             on press cp_page_nt { emit ui_sound; settings_page = 5 }
         }
 
         //  10: WIDGETS (unified desktop widgets parent group)
         let g2 = clamp(1 - abs(cp_grp - 2), 0, 1)
-        text "WIDGETS" { at: 44, cp.nav_y + 10 * cp.nav_step + 14; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g2); family: "Space Grotesk" }
-        line { from: 108, cp.nav_y + 10 * cp.nav_step + 14; to: 204, cp.nav_y + 10 * cp.nav_step + 14; width: 1; color: mix(faint, cp.mint, g2); opacity: 24% + 24% * g2 }
+        text "WIDGETS" { at: 44, cp.nav_y + 10 * cp.nav_step + 13; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g2); family: "Space Grotesk" }
+        line { from: 108, cp.nav_y + 10 * cp.nav_step + 13; to: 204, cp.nav_y + 10 * cp.nav_step + 13; width: 1; color: mix(faint, cp.mint, g2); opacity: 24% + 24% * g2 }
         zone box cp_group_widgets { from: 38, cp.nav_y + 10 * cp.nav_step; size: 174, 26; corner: 10; cursor: pointer; label: "Widgets group" }
         on press cp_group_widgets { emit ui_sound; settings_page = 11 }
 
@@ -568,11 +578,11 @@ part ConfigPanel {
             let yy = cp.nav_y + 11 * cp.nav_step
             let on = if(settings_page == 11, 1, 0)
             let hl = max(on, cp_page_wg_cd.hover * 0.5)
-            box { from: 49, yy + 8.5; size: 14, 11.5; corner: 2.5; stroke: 1.35; color: mix(faint, cp.mint, hl) }
-            line { from: 49.5, yy + 12.5; to: 62.5, yy + 12.5; width: 1.1; color: mix(faint, cp.mint, hl) }
-            line { from: 52.5, yy + 6.5;  to: 52.5, yy + 8.8;  width: 1.25; color: mix(faint, cp.mint, hl) }
-            line { from: 59.5, yy + 6.5;  to: 59.5, yy + 8.8;  width: 1.25; color: mix(faint, cp.mint, hl) }
-            text "Countdown" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            box { from: 49, yy + 7.5; size: 14, 11.5; corner: 2.5; stroke: 1.35; color: mix(faint, cp.mint, hl) }
+            line { from: 49.5, yy + 11.5; to: 62.5, yy + 11.5; width: 1.1; color: mix(faint, cp.mint, hl) }
+            line { from: 52.5, yy + 5.5;  to: 52.5, yy + 7.8;  width: 1.25; color: mix(faint, cp.mint, hl) }
+            line { from: 59.5, yy + 5.5;  to: 59.5, yy + 7.8;  width: 1.25; color: mix(faint, cp.mint, hl) }
+            text "Countdown" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_wg_cd { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 11; label: "Desktop countdown settings" }
             on press cp_page_wg_cd { emit ui_sound; settings_page = 11 }
         }
@@ -582,63 +592,78 @@ part ConfigPanel {
             let yy = cp.nav_y + 12 * cp.nav_step
             let on = if(settings_page == 12, 1, 0)
             let hl = max(on, cp_page_wg_wx.hover * 0.5)
-            ellipse { at: 58.5, yy + 11; radius: 2.8; stroke: 1.25; color: mix(faint, cp.mint, hl) }
-            path { at: 54.5, yy + 15.5; stroke: 1.35; color: mix(faint, cp.mint, hl); move -4.5, 2.5; line 4.5, 2.5; curve 4.5, -1.5 via 6.5, 0.5; curve 0.5, -3.5 via 3.5, -4; curve -3.5, -1.5 via -2.5, -4.5; curve -4.5, 2.5 via -6.5, 0.5; close }
-            text "Weather" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            ellipse { at: 58.5, yy + 10; radius: 2.8; stroke: 1.25; color: mix(faint, cp.mint, hl) }
+            path { at: 54.5, yy + 14.5; stroke: 1.35; color: mix(faint, cp.mint, hl); move -4.5, 2.5; line 4.5, 2.5; curve 4.5, -1.5 via 6.5, 0.5; curve 0.5, -3.5 via 3.5, -4; curve -3.5, -1.5 via -2.5, -4.5; curve -4.5, 2.5 via -6.5, 0.5; close }
+            text "Weather" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_wg_wx { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 12; label: "Desktop weather settings" }
             on press cp_page_wg_wx { emit ui_sound; settings_page = 12 }
         }
 
-        //  13: SCREEN
+        //  13: Keycast (settings_page == 13)
+        group {
+            let yy = cp.nav_y + 13 * cp.nav_step
+            let on = if(settings_page == 13, 1, 0)
+            let hl = max(on, cp_page_wg_kc.hover * 0.5)
+            box { from: 48, yy + 7; size: 16, 12; corner: 3; stroke: 1.35; color: mix(faint, cp.mint, hl) }
+            line { from: 51, yy + 11; to: 53, yy + 11; width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 55, yy + 11; to: 57, yy + 11; width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 59, yy + 11; to: 61, yy + 11; width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 52, yy + 15.5; to: 60, yy + 15.5; width: 1.3; color: mix(faint, cp.mint, hl) }
+            text "Keycast" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            zone box cp_page_wg_kc { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 13; label: "Keycast OSD settings" }
+            on press cp_page_wg_kc { emit ui_sound; settings_page = 13 }
+        }
+
+        //  14: SCREEN
         let g3 = clamp(1 - abs(cp_grp - 3), 0, 1)
-        text "SCREEN" { at: 44, cp.nav_y + 13 * cp.nav_step + 14; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g3); family: "Space Grotesk" }
-        line { from: 104, cp.nav_y + 13 * cp.nav_step + 14; to: 204, cp.nav_y + 13 * cp.nav_step + 14; width: 1; color: mix(faint, cp.mint, g3); opacity: 24% + 24% * g3 }
-        zone box cp_group_screen { from: 38, cp.nav_y + 13 * cp.nav_step; size: 174, 26; corner: 10; cursor: pointer; label: "Screen group" }
+        text "SCREEN" { at: 44, cp.nav_y + 14 * cp.nav_step + 13; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g3); family: "Space Grotesk" }
+        line { from: 104, cp.nav_y + 14 * cp.nav_step + 13; to: 204, cp.nav_y + 14 * cp.nav_step + 13; width: 1; color: mix(faint, cp.mint, g3); opacity: 24% + 24% * g3 }
+        zone box cp_group_screen { from: 38, cp.nav_y + 14 * cp.nav_step; size: 174, 26; corner: 10; cursor: pointer; label: "Screen group" }
         on press cp_group_screen { emit ui_sound; settings_page = 7 }
 
-        //  14: Lock screen (settings_page == 7)
+        //  15: Lock screen (settings_page == 7)
         group {
-            let yy = cp.nav_y + 14 * cp.nav_step
+            let yy = cp.nav_y + 15 * cp.nav_step
             let on = if(settings_page == 7, 1, 0)
             let hl = max(on, cp_page_lock.hover * 0.5)
-            box { from: 50, yy + 13; size: 12, 9; corner: 2.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            path { at: 56, yy + 13; stroke: 1.4; color: mix(faint, cp.mint, hl); move -3.5, 0; line -3.5, -3; curve 3.5, -3 via 0, -7; line 3.5, 0 }
-            text "Lock screen" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            box { from: 50, yy + 12; size: 12, 9; corner: 2.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            path { at: 56, yy + 12; stroke: 1.4; color: mix(faint, cp.mint, hl); move -3.5, 0; line -3.5, -3; curve 3.5, -3 via 0, -7; line 3.5, 0 }
+            text "Lock screen" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_lock { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 7; label: "Lock screen settings" }
             on press cp_page_lock { emit ui_sound; settings_page = 7 }
         }
 
-        //  15: Idle (settings_page == 8)
+        //  16: Idle (settings_page == 8)
         group {
-            let yy = cp.nav_y + 15 * cp.nav_step
+            let yy = cp.nav_y + 16 * cp.nav_step
             let on = if(settings_page == 8, 1, 0)
             let hl = max(on, cp_page_idle.hover * 0.5)
-            ellipse { at: 56, yy + 14; radius: 6.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            line { from: 56, yy + 14; to: 56, yy + 10.5; width: 1.3; color: mix(faint, cp.mint, hl) }
-            line { from: 56, yy + 14; to: 59, yy + 15.5; width: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Idle" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            ellipse { at: 56, yy + 13; radius: 6.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            line { from: 56, yy + 13; to: 56, yy + 9.5; width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 56, yy + 13; to: 59, yy + 14.5; width: 1.3; color: mix(faint, cp.mint, hl) }
+            text "Idle" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_idle { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 8; label: "Idle settings" }
             on press cp_page_idle { emit ui_sound; settings_page = 8 }
         }
 
-        //  16: SYSTEM
+        //  17: SYSTEM
         let g4 = clamp(1 - abs(cp_grp - 4), 0, 1)
-        text "SYSTEM" { at: 44, cp.nav_y + 16 * cp.nav_step + 14; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g4); family: "Space Grotesk" }
-        line { from: 104, cp.nav_y + 16 * cp.nav_step + 14; to: 204, cp.nav_y + 16 * cp.nav_step + 14; width: 1; color: mix(faint, cp.mint, g4); opacity: 24% + 24% * g4 }
-        zone box cp_group_system { from: 38, cp.nav_y + 16 * cp.nav_step; size: 174, 26; corner: 10; cursor: pointer; label: "System group" }
+        text "SYSTEM" { at: 44, cp.nav_y + 17 * cp.nav_step + 13; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, g4); family: "Space Grotesk" }
+        line { from: 104, cp.nav_y + 17 * cp.nav_step + 13; to: 204, cp.nav_y + 17 * cp.nav_step + 13; width: 1; color: mix(faint, cp.mint, g4); opacity: 24% + 24% * g4 }
+        zone box cp_group_system { from: 38, cp.nav_y + 17 * cp.nav_step; size: 174, 26; corner: 10; cursor: pointer; label: "System group" }
         on press cp_group_system { emit ui_sound; settings_page = 9 }
 
-        //  17: Weather (settings_page == 9)
+        //  18: Weather (settings_page == 9)
         group {
-            let yy = cp.nav_y + 17 * cp.nav_step
+            let yy = cp.nav_y + 18 * cp.nav_step
             let on = if(settings_page == 9, 1, 0)
             let hl = max(on, cp_page_weather.hover * 0.5)
-            ellipse { at: 56, yy + 14; radius: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
-            line { from: 56, yy + 8;  to: 56, yy + 6.5;  width: 1.3; color: mix(faint, cp.mint, hl) }
-            line { from: 56, yy + 20; to: 56, yy + 21.5; width: 1.3; color: mix(faint, cp.mint, hl) }
-            line { from: 50, yy + 14; to: 48.5, yy + 14; width: 1.3; color: mix(faint, cp.mint, hl) }
-            line { from: 62, yy + 14; to: 63.5, yy + 14; width: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Weather" { at: 74, yy + 14; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            ellipse { at: 56, yy + 13; radius: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
+            line { from: 56, yy + 7;  to: 56, yy + 5.5;  width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 56, yy + 19; to: 56, yy + 20.5; width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 50, yy + 13; to: 48.5, yy + 13; width: 1.3; color: mix(faint, cp.mint, hl) }
+            line { from: 62, yy + 13; to: 63.5, yy + 13; width: 1.3; color: mix(faint, cp.mint, hl) }
+            text "Weather" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_weather { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 9; label: "Weather settings" }
             on press cp_page_weather { emit ui_sound; settings_page = 9 }
         }
@@ -667,7 +692,7 @@ part ConfigPanel {
         text pick(settings_page,
             "Frame music", "Glass", "Bar & Shell", "Font", "Wallpaper",
             "Notifications", "Motion", "Lock screen", "Idle", "Weather", "Theme & Backdrop",
-            "Desktop Countdown", "Desktop Weather"
+            "Desktop Countdown", "Desktop Weather", "Keycast OSD"
         ) { at: 250, 118; anchor: left center; size: 22; weight: 700; color: ink; family: "Space Grotesk" }
 
         text pick(settings_page,
@@ -683,7 +708,8 @@ part ConfigPanel {
             "City lookup shared by the Center Panel Overview and Desktop Weather widget.",
             "Wallpaper palette, slider texture, water backdrop and backing gradient.",
             "Bottom-layer anniversary countdown widget, display style and position.",
-            "Bottom-layer Chinese weather widget, detailed/simple mode and city setup."
+            "Bottom-layer Chinese weather widget, detailed/simple mode and city setup.",
+            "Floating borderless glass keypress display, style, position, size and pin lock."
         ) { at: 250, 144; anchor: left center; size: 13.5; color: faint; width: 570; lines: 1; family: "Space Grotesk" }
 
         //  ═══════════════════════════════════════════════════════════════
@@ -2636,6 +2662,147 @@ part ConfigPanel {
                 on press cp_desk_wx_simple { emit ui_sound; desk_wx_compact = true }
             }
             //  Note: the shared LOCATION card (city input + Apply + Refresh) renders directly below at y = 346.
+        }
+
+        //  ═══════════════════════════════════════════════════════════════
+        //  PAGE 13 · WIDGETS › KEYCAST
+        //  ═══════════════════════════════════════════════════════════════
+        group {
+            show: settings_page == 13
+            text "KEYCAST OSD" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "需要加入 input 用户组才能读取键盘事件" {
+                at: 820, 178; anchor: right center; size: 11; weight: 600; color: alert; show: kc_perm_err; family: "Noto Sans CJK SC"
+            }
+
+            //  13.1 Enable Keycast + Reset position
+            let y_kc0 = 194
+            let kc_moved = kc_on and (kc_x != -1 or kc_y != -1)
+            let h_kc0 = max(max(cp_kc_switch.hover, cp_kc_switch.pressed), cp_kc_reset.hover)
+            CpCard(250, y_kc0, 570, 62)
+            text "Keycast OSD" { at: 266, y_kc0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kc }
+            CpLeader(266 + m_wg_kc.width + 10, if(kc_moved, 672, 746), y_kc0 + 20, h_kc0)
+            text "屏幕浮层显示玻璃按键提示（无外框背景，锁屏/熄屏自动停止）。" { at: 266, y_kc0 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+            group {
+                show: kc_moved
+                GlassPrism(682, y_kc0 + 8, 62, 24, 12, cp_kc_reset.hover, 0)
+                text "Reset" { at: 713, y_kc0 + 20; anchor: center; size: 11; weight: 700; color: cp.mint; family: "Space Grotesk" }
+            }
+            zone box cp_kc_reset { from: 682, y_kc0 + 8; size: 62, 24; corner: 12; cursor: pointer; active: kc_moved; label: "Reset keycast position" }
+            on press cp_kc_reset { emit ui_sound; emit kc_reset }
+            CpSwitch(756, y_kc0 + 8, 48, 24, if(kc_on, 1, 0), kc_on_knob, cp_kc_switch.hover, cp_kc_switch.pressed, cp.mint, ink, cp.track)
+            zone box cp_kc_switch { from: 750, y_kc0 + 4; size: 60, 32; corner: 16; cursor: pointer; label: "Toggle keycast OSD" }
+            on press cp_kc_switch { emit ui_sound; toggle kc_on }
+
+            let d_kc = if(kc_on, 0, 1)
+            group {
+                opacity: if(kc_on, 1, 0.42)
+
+                //  13.2 Pin / Lock position
+                let y_kc1 = 262
+                let h_kc1 = max(cp_kc_pin_switch.hover, cp_kc_pin_switch.pressed)
+                CpCard(250, y_kc1, 570, 62)
+                text "Pin position" { at: 266, y_kc1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcpin }
+                CpLeader(266 + m_wg_kcpin.width + 10, 746, y_kc1 + 20, h_kc1, d_kc)
+                text "固定时完全穿透鼠标点击；关闭固定后显示预览并支持直接拖拽。" { at: 266, y_kc1 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                CpSwitch(756, y_kc1 + 8, 48, 24, if(kc_pinned, 1, 0), kc_pin_knob, cp_kc_pin_switch.hover, cp_kc_pin_switch.pressed, cp.mint, ink, cp.track)
+                zone box cp_kc_pin_switch { from: 750, y_kc1 + 4; size: 60, 32; corner: 16; cursor: pointer; active: kc_on; label: "Toggle keycast pin lock" }
+                on press cp_kc_pin_switch { emit ui_sound; toggle kc_pinned }
+
+                //  13.3 Style picker (4 styles)
+                let y_kc2 = 330
+                let h_kc2 = max(max(cp_kc_st0.hover, cp_kc_st1.hover), max(cp_kc_st2.hover, cp_kc_st3.hover))
+                CpCard(250, y_kc2, 570, 62)
+                text "Style" { at: 266, y_kc2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcst }
+                CpLeader(266 + m_wg_kcst.width + 10, 514, y_kc2 + 20, h_kc2, d_kc)
+                text "液态折射玻璃 · 轻量水晶（零截屏）· 实体键帽 · 无框纯文字。" { at: 266, y_kc2 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                CpSetPick(524, y_kc2 + 20, 280, 28, 4, kc_style, h_kc2, cp.mint, d_kc)
+                text "Liquid"  { at: 559, y_kc2 + 20; anchor: center; size: 11; weight: 700; color: if(kc_style == 0, cp.mint, faint); family: "Space Grotesk" }
+                text "Crystal" { at: 629, y_kc2 + 20; anchor: center; size: 11; weight: 700; color: if(kc_style == 1, cp.mint, faint); family: "Space Grotesk" }
+                text "Keycap"  { at: 699, y_kc2 + 20; anchor: center; size: 11; weight: 700; color: if(kc_style == 2, cp.mint, faint); family: "Space Grotesk" }
+                text "Minimal" { at: 769, y_kc2 + 20; anchor: center; size: 11; weight: 700; color: if(kc_style == 3, cp.mint, faint); family: "Space Grotesk" }
+                zone box cp_kc_st0 { from: 524, y_kc2 + 6; size: 70, 28; corner: 14; cursor: pointer; active: kc_on; label: "Liquid glass keycast" }
+                zone box cp_kc_st1 { from: 594, y_kc2 + 6; size: 70, 28; corner: 14; cursor: pointer; active: kc_on; label: "Crystal light keycast" }
+                zone box cp_kc_st2 { from: 664, y_kc2 + 6; size: 70, 28; corner: 14; cursor: pointer; active: kc_on; label: "Sculpted keycap style" }
+                zone box cp_kc_st3 { from: 734, y_kc2 + 6; size: 70, 28; corner: 14; cursor: pointer; active: kc_on; label: "Minimal text keycast" }
+                on press cp_kc_st0 { emit ui_sound; kc_style = 0 }
+                on press cp_kc_st1 { emit ui_sound; kc_style = 1 }
+                on press cp_kc_st2 { emit ui_sound; kc_style = 2 }
+                on press cp_kc_st3 { emit ui_sound; kc_style = 3 }
+
+                //  13.4 Key filter mode (All keys vs Shortcuts only)
+                let y_kc3 = 398
+                let h_kc3 = max(cp_kc_md0.hover, cp_kc_md1.hover)
+                CpCard(250, y_kc3, 570, 62)
+                text "Key filter" { at: 266, y_kc3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcmd }
+                CpLeader(266 + m_wg_kcmd.width + 10, 594, y_kc3 + 20, h_kc3, d_kc)
+                text "快捷键模式仅显示 Ctrl/Alt/Super 组合键与功能键，避免泄露输入。" { at: 266, y_kc3 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                CpSetPick(604, y_kc3 + 20, 200, 28, 2, kc_mode, h_kc3, cp.mint, d_kc)
+                text "全部按键" { at: 654, y_kc3 + 20; anchor: center; size: 11.5; weight: 700; color: if(kc_mode == 0, cp.mint, faint); family: "Noto Sans CJK SC" }
+                text "仅快捷键" { at: 754, y_kc3 + 20; anchor: center; size: 11.5; weight: 700; color: if(kc_mode == 1, cp.mint, faint); family: "Noto Sans CJK SC" }
+                zone box cp_kc_md0 { from: 604, y_kc3 + 6; size: 100, 28; corner: 14; cursor: pointer; active: kc_on; label: "Show all keys" }
+                zone box cp_kc_md1 { from: 704, y_kc3 + 6; size: 100, 28; corner: 14; cursor: pointer; active: kc_on; label: "Show shortcuts only" }
+                on press cp_kc_md0 { emit ui_sound; kc_mode = 0 }
+                on press cp_kc_md1 { emit ui_sound; kc_mode = 1 }
+
+                //  13.5 Position presets (default Bottom-Left)
+                let y_kc4 = 466
+                let kc_pre_i = if(kc_x == -1 and kc_y == -1, 0,
+                               if(kc_x == -2 and kc_y == -1, 1,
+                               if(kc_x == -3 and kc_y == -1, 2,
+                               if(kc_x == -1 and kc_y == -2, 3,
+                               if(kc_x == -3 and kc_y == -2, 4, -1)))))
+                let h_kc4 = max(max(cp_kc_p0.hover, cp_kc_p1.hover), max(max(cp_kc_p2.hover, cp_kc_p3.hover), cp_kc_p4.hover))
+                CpCard(250, y_kc4, 570, 62)
+                text "Position" { at: 266, y_kc4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcpos }
+                CpLeader(266 + m_wg_kcpos.width + 10, 514, y_kc4 + 20, h_kc4, d_kc)
+                text "默认左下角；也可取消固定后拖动到屏幕任意坐标。" { at: 266, y_kc4 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                CpSetPick(524, y_kc4 + 20, 280, 28, 5, kc_pre_i, h_kc4, cp.mint, d_kc)
+                text "左下" { at: 552, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 0, cp.mint, faint); family: "Noto Sans CJK SC" }
+                text "下中" { at: 608, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 1, cp.mint, faint); family: "Noto Sans CJK SC" }
+                text "右下" { at: 664, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 2, cp.mint, faint); family: "Noto Sans CJK SC" }
+                text "左上" { at: 720, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 3, cp.mint, faint); family: "Noto Sans CJK SC" }
+                text "右上" { at: 776, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 4, cp.mint, faint); family: "Noto Sans CJK SC" }
+                zone box cp_kc_p0 { from: 524, y_kc4 + 6; size: 56, 28; corner: 14; cursor: pointer; active: kc_on; label: "Bottom-left position" }
+                zone box cp_kc_p1 { from: 580, y_kc4 + 6; size: 56, 28; corner: 14; cursor: pointer; active: kc_on; label: "Bottom-center position" }
+                zone box cp_kc_p2 { from: 636, y_kc4 + 6; size: 56, 28; corner: 14; cursor: pointer; active: kc_on; label: "Bottom-right position" }
+                zone box cp_kc_p3 { from: 692, y_kc4 + 6; size: 56, 28; corner: 14; cursor: pointer; active: kc_on; label: "Top-left position" }
+                zone box cp_kc_p4 { from: 748, y_kc4 + 6; size: 56, 28; corner: 14; cursor: pointer; active: kc_on; label: "Top-right position" }
+                on press cp_kc_p0 { emit ui_sound; emit kc_preset(0) }
+                on press cp_kc_p1 { emit ui_sound; emit kc_preset(1) }
+                on press cp_kc_p2 { emit ui_sound; emit kc_preset(2) }
+                on press cp_kc_p3 { emit ui_sound; emit kc_preset(3) }
+                on press cp_kc_p4 { emit ui_sound; emit kc_preset(4) }
+
+                //  13.6 Size scale slider (70%..180%)
+                let y_kc5 = 534
+                let h_kc5 = max(cp_kc_sz_track.hover, cp_kc_sz_track.pressed)
+                CpCard(250, y_kc5, 570, 62)
+                text "Scale" { at: 266, y_kc5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcsz }
+                CpLeader(266 + m_wg_kcsz.width + 10, cp.sl_x - 10, y_kc5 + 20, h_kc5, d_kc)
+                text "等比缩放按键尺寸、圆角与字体大小。" { at: 266, y_kc5 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                CpSlider(cp.sl_x, y_kc5 + 20, cp.sl_w, cp.kc_sz_pct, h_kc5, cp.mint, d_kc)
+                text number(kc_scale, 0, "%") { at: cp.rx, y_kc5 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                zone box cp_kc_sz_track { from: cp.sl_x - 6, y_kc5 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: kc_on; label: "Keycast size scale" }
+                on press cp_kc_sz_track { kc_scale = clamp(round(70 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 110), 70, 180) }
+                on drag  cp_kc_sz_track { kc_scale = clamp(round(70 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 110), 70, 180) }
+
+                //  13.7 Fade duration slider (1..5 s)
+                let y_kc6 = 602
+                let h_kc6 = max(cp_kc_to_track.hover, cp_kc_to_track.pressed)
+                CpCard(250, y_kc6, 570, 62)
+                text "Fade delay" { at: 266, y_kc6 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcto }
+                CpLeader(266 + m_wg_kcto.width + 10, cp.sl_x - 10, y_kc6 + 20, h_kc6, d_kc)
+                text "停止按键后自动淡出隐藏，空闲时不触发渲染。" { at: 266, y_kc6 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                CpSlider(cp.sl_x, y_kc6 + 20, cp.sl_w, cp.kc_to_pct, h_kc6, cp.mint, d_kc)
+                text number(kc_timeout, 0, " s") { at: cp.rx, y_kc6 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                zone box cp_kc_to_track { from: cp.sl_x - 6, y_kc6 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: kc_on; label: "Keycast fade delay" }
+                on press cp_kc_to_track { kc_timeout = clamp(round(1 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 4), 1, 5) }
+                on drag  cp_kc_to_track { kc_timeout = clamp(round(1 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 4), 1, 5) }
+            }
+
+            text "Quick CLI / keybind toggle:  pleamar-ipc keycast [toggle|on|off|pin|unpin]" {
+                at: 254, 682; anchor: left center; size: 11.5; color: faint; opacity: 80%; family: "Space Grotesk"
+            }
         }
     }
 }

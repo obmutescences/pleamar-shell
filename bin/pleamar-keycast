@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""Zero-dependency Linux evdev keyboard reader for pleamar-shell Keycast.
+
+Monitors keyboard `/dev/input/event*` devices via stdlib `select` + `fcntl`
+(0% CPU while idle, automatic USB/Bluetooth hotplug detection) and streams
+compact JSON lines to stdout on key presses, repeats, and solo modifier taps.
+"""
+
+import fcntl
+import glob
+import json
+import os
+import select
+import signal
+import struct
+import sys
+import time
+
+# Linux input_event: { struct timeval time; __u16 type; __u16 code; __s32 value; }
+EVENT_STRUCT = struct.Struct("@llHHi")
+EVENT_SIZE = EVENT_STRUCT.size
+
+EV_KEY = 0x01
+KEY_RELEASE = 0
+KEY_PRESS = 1
+KEY_REPEAT = 2
+
+# Linux ioctl encoding (<asm-generic/ioctl.h>, <linux/input.h>)
+def _ioc_read(ioc_type: str, nr: int, size: int) -> int:
+    return (2 << 30) | (ord(ioc_type) << 8) | nr | (size << 16)
+
+
+EVIOCGBIT_0 = _ioc_read("E", 0x20, 8)
+EVIOCGBIT_KEY = _ioc_read("E", 0x20 + EV_KEY, 96)
+
+# Standard alphabetic keycodes (Q..P, A..L, Z..M) used to identify real keyboards.
+_LETTER_CODES = tuple(range(16, 26)) + tuple(range(30, 39)) + tuple(range(44, 51))
+
+# Modifier keycodes -> canonical modifier group name (in display order).
+MOD_ORDER = ("Ctrl", "Alt", "Shift", "Super")
+MOD_CODES = {
+    29: "Ctrl",    # KEY_LEFTCTRL
+    97: "Ctrl",    # KEY_RIGHTCTRL
+    56: "Alt",     # KEY_LEFTALT
+    100: "Alt",    # KEY_RIGHTALT
+    42: "Shift",   # KEY_LEFTSHIFT
+    54: "Shift",   # KEY_RIGHTSHIFT
+    125: "Super",  # KEY_LEFTMETA
+    126: "Super",  # KEY_RIGHTMETA
+}
+
+# Standalone special/function/media keys shown even in "Shortcuts only" mode.
+STANDALONE_SPECIAL_CODES = {
+    1,    # Esc
+    99,   # PrtSc
+    *range(59, 69),      # F1..F10
+    87, 88,              # F11..F12
+    113, 114, 115,       # Mute / Vol- / Vol+
+    163, 164, 165, 166,  # Next / Play / Prev / Stop
+    183, 184, 185, 186,  # F13..F16
+    224, 225,            # Bri- / Bri+
+}
+
+# Navigation/editing keys that count as shortcuts when combined with Shift.
+SHIFT_CHORD_CODES = {
+    14, 15, 28, 57, 96, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
+} | STANDALONE_SPECIAL_CODES
+
+KEY_NAMES = {
+    1: "Esc",
+    2: "1", 3: "2", 4: "3", 5: "4", 6: "5", 7: "6", 8: "7", 9: "8", 10: "9", 11: "0",
+    12: "-", 13: "=", 14: "Bksp", 15: "Tab",
+    16: "Q", 17: "W", 18: "E", 19: "R", 20: "T", 21: "Y", 22: "U", 23: "I", 24: "O", 25: "P",
+    26: "[", 27: "]", 28: "Enter",
+    30: "A", 31: "S", 32: "D", 33: "F", 34: "G", 35: "H", 36: "J", 37: "K", 38: "L",
+    39: ";", 40: "'", 41: "`", 43: "\\",
+    44: "Z", 45: "X", 46: "C", 47: "V", 48: "B", 49: "N", 50: "M",
+    51: ",", 52: ".", 53: "/",
+    55: "*", 57: "Space", 58: "Caps",
+    59: "F1", 60: "F2", 61: "F3", 62: "F4", 63: "F5", 64: "F6",
+    65: "F7", 66: "F8", 67: "F9", 68: "F10", 87: "F11", 88: "F12",
+    69: "Num", 70: "ScrLk",
+    71: "7", 72: "8", 73: "9", 74: "-", 75: "4", 76: "5", 77: "6", 78: "+",
+    79: "1", 80: "2", 81: "3", 82: "0", 83: ".",
+    96: "Enter", 98: "/", 99: "PrtSc",
+    102: "Home", 103: "↑", 104: "PgUp", 105: "←", 106: "→",
+    107: "End", 108: "↓", 109: "PgDn", 110: "Ins", 111: "Del",
+    113: "Mute", 114: "Vol-", 115: "Vol+",
+    119: "Pause", 127: "Menu",
+    163: "Next", 164: "Play", 165: "Prev", 166: "Stop",
+    183: "F13", 184: "F14", 185: "F15", 186: "F16",
+    224: "Bri-", 225: "Bri+",
+}
+
+# Shifted symbols when ONLY Shift is held (no Ctrl/Alt/Super).
+SHIFT_SYMBOLS = {
+    2: "!", 3: "@", 4: "#", 5: "$", 6: "%", 7: "^", 8: "&", 9: "*", 10: "(", 11: ")",
+    12: "_", 13: "+", 26: "{", 27: "}", 39: ":", 40: '"', 41: "~", 43: "|",
+    51: "<", 52: ">", 53: "?",
+}
+
+
+def _has_bit(buf: bytearray, bit: int) -> bool:
+    idx = bit >> 3
+    return idx < len(buf) and bool((buf[idx] >> (bit & 7)) & 1)
+
+
+def is_keyboard_fd(fd: int) -> bool:
+    """Return True if an evdev fd advertises EV_KEY and standard keyboard keys."""
+    ev_bits = bytearray(8)
+    try:
+        fcntl.ioctl(fd, EVIOCGBIT_0, ev_bits)
+    except OSError:
+        return False
+    if not _has_bit(ev_bits, EV_KEY):
+        return False
+    key_bits = bytearray(96)
+    try:
+        fcntl.ioctl(fd, EVIOCGBIT_KEY, key_bits)
+    except OSError:
+        return False
+    letters = sum(1 for c in _LETTER_CODES if _has_bit(key_bits, c))
+    return letters >= 20 and _has_bit(key_bits, 28)  # KEY_ENTER
+
+
+class KeyDecoder:
+    """Stateful keycode -> structured keycast event decoder.
+
+    Tracks held modifiers per `(dev_id, keycode)` so hot-unplugging never leaves
+    a stuck modifier, suppresses solo modifier noise until released without a
+    chord, deduplicates mirrored physical/virtual devices within 8 ms, and
+    throttles held-key auto-repeat events.
+    """
+
+    def __init__(self) -> None:
+        # mod_name -> set of (dev_id, code) currently held
+        self._held: dict[str, set[tuple[int, int]]] = {m: set() for m in MOD_ORDER}
+        # If a modifier was pressed and no non-modifier key has fired since
+        self._solo_mod: str | None = None
+        self._last_ev: tuple[int, int, int, float] = (-1, -1, -1, 0.0)
+        self._last_repeat_ts: float = 0.0
+
+    def drop_device(self, dev_id: int) -> None:
+        for s in self._held.values():
+            s.difference_update({pair for pair in s if pair[0] == dev_id})
+
+    def _active_mods(self) -> list[str]:
+        return [m for m in MOD_ORDER if self._held[m]]
+
+    def feed(self, dev_id: int, ev_type: int, code: int, value: int, now: float) -> dict | None:
+        if ev_type != EV_KEY or value not in (KEY_RELEASE, KEY_PRESS, KEY_REPEAT):
+            return None
+
+        # Cross-device dedup (8 ms) for mirrored uinput/physical devices.
+        last_dev, last_code, last_val, last_ts = self._last_ev
+        if dev_id != last_dev and code == last_code and value == last_val and (now - last_ts) < 0.008:
+            return None
+        self._last_ev = (dev_id, code, value, now)
+
+        mod = MOD_CODES.get(code)
+        if mod is not None:
+            if value == KEY_PRESS:
+                had_any = any(self._held.values())
+                self._held[mod].add((dev_id, code))
+                self._solo_mod = mod if not had_any else None
+            elif value == KEY_RELEASE:
+                self._held[mod].discard((dev_id, code))
+                if not any(self._held.values()) and self._solo_mod == mod:
+                    self._solo_mod = None
+                    return {
+                        "mods": "",
+                        "key": mod,
+                        "label": mod,
+                        "chord": False,
+                        "special": True,
+                        "repeat": False,
+                    }
+                self._solo_mod = None
+            return None
+
+        if value == KEY_RELEASE:
+            return None
+
+        # Any non-modifier press cancels pending solo-modifier tap.
+        self._solo_mod = None
+
+        if value == KEY_REPEAT:
+            if (now - self._last_repeat_ts) < 0.08:
+                return None
+            self._last_repeat_ts = now
+
+        key_name = KEY_NAMES.get(code)
+        if not key_name:
+            return None
+
+        mods = self._active_mods()
+        has_cmd_mod = any(m in ("Ctrl", "Alt", "Super") for m in mods)
+
+        # Pure Shift + punctuation -> show shifted symbol directly (e.g. '?', '!')
+        if mods == ["Shift"] and code in SHIFT_SYMBOLS:
+            sym = SHIFT_SYMBOLS[code]
+            return {
+                "mods": "",
+                "key": sym,
+                "label": sym,
+                "chord": False,
+                "special": False,
+                "repeat": value == KEY_REPEAT,
+            }
+
+        mods_str = " + ".join(mods)
+        label = f"{mods_str} + {key_name}" if mods_str else key_name
+        is_chord = has_cmd_mod or (bool(mods) and code in SHIFT_CHORD_CODES)
+        is_special = code in STANDALONE_SPECIAL_CODES or is_chord
+
+        return {
+            "mods": mods_str,
+            "key": key_name,
+            "label": label,
+            "chord": is_chord,
+            "special": is_special,
+            "repeat": value == KEY_REPEAT,
+        }
+
+
+def emit(obj: dict) -> bool:
+    try:
+        sys.stdout.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+        sys.stdout.flush()
+        return True
+    except BrokenPipeError:
+        return False
+
+
+def scan_devices(open_fds: dict[int, str], decoder: KeyDecoder) -> tuple[set[str], bool]:
+    """Open newly discovered keyboard devices and return `(paths_seen, perm_denied)`."""
+    paths = set(glob.glob("/dev/input/event*"))
+    opened_paths = set(open_fds.values())
+    perm_denied = False
+
+    # Close devices that disappeared from /dev/input.
+    for fd, path in list(open_fds.items()):
+        if path not in paths:
+            decoder.drop_device(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            del open_fds[fd]
+
+    # Open new keyboard devices.
+    for path in sorted(paths - opened_paths):
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except PermissionError:
+            perm_denied = True
+            continue
+        except OSError:
+            continue
+        if is_keyboard_fd(fd):
+            open_fds[fd] = path
+        else:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+    return paths, perm_denied
+
+
+def main() -> int:
+    running = True
+
+    def _stop(_sig, _frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    decoder = KeyDecoder()
+    open_fds: dict[int, str] = {}
+    last_paths, perm_denied = scan_devices(open_fds, decoder)
+
+    if not open_fds and perm_denied:
+        emit({"error": "permission"})
+        return 13
+
+    emit({"ready": True, "devices": len(open_fds)})
+
+    try:
+        while running:
+            fds = list(open_fds.keys())
+            if not fds:
+                # No keyboard currently attached; light sleep until one arrives.
+                time.sleep(2.0)
+                cur_paths = set(glob.glob("/dev/input/event*"))
+                if cur_paths != last_paths:
+                    last_paths, perm_denied = scan_devices(open_fds, decoder)
+                    if not open_fds and perm_denied:
+                        emit({"error": "permission"})
+                        return 13
+                continue
+
+            try:
+                readable, _, _ = select.select(fds, [], [], 3.0)
+            except InterruptedError:
+                continue
+            except (OSError, ValueError):
+                last_paths, _ = scan_devices(open_fds, decoder)
+                continue
+
+            if not readable:
+                cur_paths = set(glob.glob("/dev/input/event*"))
+                if cur_paths != last_paths:
+                    last_paths, _ = scan_devices(open_fds, decoder)
+                continue
+
+            now = time.monotonic()
+            need_rescan = False
+            for fd in readable:
+                try:
+                    data = os.read(fd, EVENT_SIZE * 64)
+                except BlockingIOError:
+                    continue
+                except OSError:
+                    decoder.drop_device(fd)
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    open_fds.pop(fd, None)
+                    need_rescan = True
+                    continue
+
+                if not data:
+                    decoder.drop_device(fd)
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    open_fds.pop(fd, None)
+                    need_rescan = True
+                    continue
+
+                for offset in range(0, len(data) - (len(data) % EVENT_SIZE), EVENT_SIZE):
+                    _sec, _usec, ev_type, code, value = EVENT_STRUCT.unpack_from(data, offset)
+                    ev = decoder.feed(fd, ev_type, code, value, now)
+                    if ev is not None:
+                        if not emit(ev):
+                            return 0
+
+            if need_rescan:
+                last_paths, _ = scan_devices(open_fds, decoder)
+    finally:
+        for fd in list(open_fds.keys()):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        open_fds.clear()
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

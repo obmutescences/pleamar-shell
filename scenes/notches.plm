@@ -17,11 +17,13 @@ scene Pleamar {
     include "../modules/notches/frame.plm"
     include "../modules/notifications/notifications.plm"
     include "../modules/widgets/desktop_widgets.plm"
+    include "../modules/widgets/keycast.plm"
 
-    //  Pace full-screen lens captures: 60ms while actively using a drawer/popup,
-    //  250ms while an open drawer sits untouched (`input.idle > 3`) or during
-    //  music-only border animation (-75% wlr-screencopy load on niri), and
-    //  ~500ms while quiet.  Pause captures mid-drawer transition or while locked/off.
-    lens every 60ms + 190ms * if((panel_open or center_open or launch_open or nt_center or todo_open or audio_pick_open) and input.idle <= 3, 0, if((panel_open or center_open or launch_open or nt_center or todo_open or audio_pick_open) or (music_frame_on and music_on), 1, 2.3))
+    //  Pace full-screen lens captures: 60ms while actively using a drawer/popup
+    //  or dragging the keycast preview, 250ms while an open drawer sits untouched
+    //  (`input.idle > 3`) or during music-only border animation (-75% screencopy
+    //  load on niri), and ~500ms while quiet.  Pause captures mid-drawer
+    //  transition or while locked/off.
+    lens every 60ms + 190ms * if((panel_open or center_open or launch_open or nt_center or todo_open or audio_pick_open or kc_drag) and input.idle <= 3, 0, if((panel_open or center_open or launch_open or nt_center or todo_open or audio_pick_open) or (music_frame_on and music_on), 1, 2.3))
     lens hold while not screen_on or session_locked or (cp_np > 0.01 and cp_np < 0.99) or (ct_np > 0.01 and ct_np < 0.99) or (la_p > 0.01 and la_p < 0.99) or (nt_np > 0.01 and nt_np < 0.99) or (td_np > 0.01 and td_np < 0.99)
 }

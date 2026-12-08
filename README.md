@@ -76,6 +76,8 @@ pleamar-ipc notifications
 pleamar-ipc picker
 pleamar-ipc lock
 pleamar-ipc wallpaper /path/to/image
+pleamar-ipc wallpaper prev
+pleamar-ipc wallpaper next
 ```
 
 ## Configuration

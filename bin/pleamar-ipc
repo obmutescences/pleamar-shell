@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Open a pleamar-shell panel from a terminal.
 #   pleamar-ipc search
-#   pleamar-ipc settings [0..10]
+#   pleamar-ipc settings [0..13]
 #   pleamar-ipc center [toggle|0..6]
 #   pleamar-ipc notifications
-#   pleamar-ipc wallpaper /path/to/image.png
+#   pleamar-ipc keycast [toggle|on|off|pin|unpin]
+#   pleamar-ipc wallpaper <image|prev|next>
 #   pleamar-ipc picker
 #   pleamar-ipc lock
 # The running scene is discovered; use PLEAMAR_SCENE=notches when more than one runs.
@@ -22,9 +23,9 @@ if [[ "$action" == "--scene" ]]; then
     shift 2 || true
 fi
 case "$action" in
-    search|settings|center|notifications|wallpaper|picker|lock) ;;
+    search|settings|center|notifications|keycast|wallpaper|picker|lock) ;;
     *)
-        echo "usage: $0 search | settings [0..10] | center [toggle|0..6] | notifications | wallpaper <image> | picker | lock" >&2
+        echo "usage: $0 search | settings [0..13] | center [toggle|0..6] | notifications | keycast [toggle|on|off|pin|unpin] | wallpaper <image|prev|next> | picker | lock" >&2
         exit 2
         ;;
 esac
@@ -79,11 +80,22 @@ case "$action" in
     settings)
         page="${2:-}"
         if [[ -n "$page" ]]; then
-            [[ "$page" =~ ^(10|[0-9])$ ]] || { echo "settings page must be 0..10" >&2; exit 2; }
+            [[ "$page" =~ ^(1[0-3]|[0-9])$ ]] || { echo "settings page must be 0..13" >&2; exit 2; }
             command="emit ipc_open_settings $page"
         else
             command="emit ipc_open_settings"
         fi
+        ;;
+    keycast)
+        mode="${2:-toggle}"
+        case "$mode" in
+            toggle|"") command="emit ipc_toggle_keycast" ;;
+            on|off|pin|unpin) command="emit ipc_toggle_keycast $mode" ;;
+            *)
+                echo "keycast must be toggle, on, off, pin or unpin" >&2
+                exit 2
+                ;;
+        esac
         ;;
     center)
         tab="${2:-}"
@@ -109,12 +121,16 @@ esac
 
 bin="$("$root/bin/pleamar-shell" --path)"
 if [[ "$action" == "wallpaper" ]]; then
-    image="${2:-}"
-    [[ -n "$image" && -f "$image" ]] || {
-        echo "usage: $0 wallpaper <image>" >&2
+    target="${2:-}"
+    case "$target" in
+        prev) exec "$bin" --say "$scene" "emit wall_prev" ;;
+        next) exec "$bin" --say "$scene" "emit wall_next" ;;
+    esac
+    [[ -n "$target" && -f "$target" ]] || {
+        echo "usage: $0 wallpaper <image|prev|next>" >&2
         exit 2
     }
-    image="$(readlink -f -- "$image")"
+    image="$(readlink -f -- "$target")"
     #  Keep the path in the scene's own choice slot so it goes through the
     #  same set_wallpaper() as a click in Settings; skwd/swaybg and the colour
     #  job then run behind one entry point.

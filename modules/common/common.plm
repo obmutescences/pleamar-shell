@@ -440,6 +440,37 @@ part Common {
     event desk_wx_reset ->
     event desk_wx_refresh ->
 
+    //  Keycast glass OSD (level: overlay, zero outer backdrop, Settings › Widgets › Keycast).
+    fact kc_on = false
+    fact kc_pinned = true
+    fact kc_style: number = 0             // 0 Liquid Glass · 1 Crystal · 2 Keycap · 3 Minimal
+    fact kc_mode: number = 0              // 0 All keys · 1 Shortcuts only
+    fact kc_scale: number = 100           // 70..180 %
+    fact kc_timeout: number = 2           // 1..5 s fade delay
+    fact kc_x: number = -1                // -1 left · -2 center · -3 right · >=0 custom px
+    fact kc_y: number = -1                // -1 bottom · -2 top · >=0 custom px
+    fact kc_drag = false
+    fact kc_ox: number = 0
+    fact kc_oy: number = 0
+    fact kc_active = false
+    fact kc_count: number = 0
+    fact kc_row_w: number = 276
+    fact kc_seq: number = 0
+    fact kc_perm_err = false
+    model kc_keys max 6 {
+        label: text
+        badge: text
+        has_badge: bool
+        is_chord: bool
+        is_latest: bool
+        px: number
+        pw: number
+    }
+    event kc_save ->
+    event kc_reset ->
+    event kc_preset ->
+    event ipc_toggle_keycast ->
+
     //  Todo drawer & top-bar unfinished counter (persisted in todos.json).
     fact todo_open = false
     fact todo_new_level: number = 1        // 1 primary (主色) · 2 secondary (副色)
@@ -689,6 +720,10 @@ part Common {
     follow desk_cd_knob = desk_cd_on
     prop desk_wx_knob = 1 ~quick
     follow desk_wx_knob = desk_wx_on
+    prop kc_on_knob = 0 ~quick
+    follow kc_on_knob = kc_on
+    prop kc_pin_knob = 1 ~quick
+    follow kc_pin_knob = kc_pinned
     prop nt_snd_knob = 0 ~quick
     follow nt_snd_knob = nt_snd_on
     prop nt_drift_knob = 0 ~quick
@@ -793,6 +828,8 @@ part Common {
     model wp_rows max 9 { thumb: image 176, 99; name: text; path: text; cur: bool }
     event wall_apply ->
     event wall_refresh ->
+    event wall_prev ->
+    event wall_next ->
     //  The launcher is a search, not an app list: rows carry what they need
     //  to be drawn and what the logic runs when one is picked.
     model la_apps max 10 { name: text; sub: text; exec: text; icon: image 48, 32; glyph: text; has_glyph: bool; is_thumb: bool; kind: text }

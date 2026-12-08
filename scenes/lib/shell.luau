@@ -169,6 +169,14 @@ function M.start(layout)
         desk_wx_compact = false,
         desk_wx_x = -1,
         desk_wx_y = -1,
+        kc_on = false,
+        kc_pinned = true,
+        kc_style = 0,
+        kc_mode = 0,
+        kc_scale = 100,
+        kc_timeout = 2,
+        kc_x = -1,
+        kc_y = -1,
         bar_order = { "cpu", "mem", "gpu", "net", "clock", "date", "countdown", "todo" },
         bar_font_size = 18,
         bar_num_style = 1,
@@ -395,6 +403,14 @@ function M.start(layout)
         if type(saved.desk_wx_compact) == "boolean" then cfg.desk_wx_compact = saved.desk_wx_compact end
         cfg.desk_wx_x = math.floor(clamp(number(saved.desk_wx_x, cfg.desk_wx_x), -1, 16384))
         cfg.desk_wx_y = math.floor(clamp(number(saved.desk_wx_y, cfg.desk_wx_y), -1, 16384))
+        if type(saved.kc_on) == "boolean" then cfg.kc_on = saved.kc_on end
+        if type(saved.kc_pinned) == "boolean" then cfg.kc_pinned = saved.kc_pinned end
+        cfg.kc_style = math.floor(clamp(number(saved.kc_style, cfg.kc_style), 0, 3))
+        cfg.kc_mode = math.floor(clamp(number(saved.kc_mode, cfg.kc_mode), 0, 1))
+        cfg.kc_scale = math.floor(clamp(number(saved.kc_scale, cfg.kc_scale), 70, 180))
+        cfg.kc_timeout = math.floor(clamp(number(saved.kc_timeout, cfg.kc_timeout), 1, 5))
+        cfg.kc_x = math.floor(clamp(number(saved.kc_x, cfg.kc_x), -3, 16384))
+        cfg.kc_y = math.floor(clamp(number(saved.kc_y, cfg.kc_y), -2, 16384))
         if type(saved.bar_order) == "table" then cfg.bar_order = normalize_bar_order(saved.bar_order) end
         cfg.bar_font_size = clamp(number(saved.bar_font_size, cfg.bar_font_size), 12, 26)
         cfg.notch_clock_h = math.max(cfg.notch_clock_h, math.floor(cfg.bar_font_size + 0.5) + 10)
@@ -518,6 +534,14 @@ function M.start(layout)
         fact.desk_wx_compact = cfg.desk_wx_compact
         fact.desk_wx_x = cfg.desk_wx_x
         fact.desk_wx_y = cfg.desk_wx_y
+        fact.kc_on = cfg.kc_on
+        fact.kc_pinned = cfg.kc_pinned
+        fact.kc_style = cfg.kc_style
+        fact.kc_mode = cfg.kc_mode
+        fact.kc_scale = cfg.kc_scale
+        fact.kc_timeout = cfg.kc_timeout
+        fact.kc_x = cfg.kc_x
+        fact.kc_y = cfg.kc_y
         fact.bar_font_size = cfg.bar_font_size
         fact.bar_num_style = cfg.bar_num_style
         fact.bar_num_weight = cfg.bar_num_weight
@@ -637,6 +661,14 @@ function M.start(layout)
             desk_wx_compact = truthy(fact.desk_wx_compact),
             desk_wx_x = math.floor(number(fact.desk_wx_x, -1)),
             desk_wx_y = math.floor(number(fact.desk_wx_y, -1)),
+            kc_on = truthy(fact.kc_on),
+            kc_pinned = truthy(fact.kc_pinned),
+            kc_style = math.floor(clamp(number(fact.kc_style, 0), 0, 3)),
+            kc_mode = math.floor(clamp(number(fact.kc_mode, 0), 0, 1)),
+            kc_scale = math.floor(clamp(number(fact.kc_scale, 100), 70, 180)),
+            kc_timeout = math.floor(clamp(number(fact.kc_timeout, 2), 1, 5)),
+            kc_x = math.floor(clamp(number(fact.kc_x, -1), -3, 16384)),
+            kc_y = math.floor(clamp(number(fact.kc_y, -1), -2, 16384)),
             bar_order = normalize_bar_order(cfg.bar_order),
             bar_font_size = number(fact.bar_font_size, 18),
             bar_num_style = math.floor(clamp(number(fact.bar_num_style, 1), 0, 3)),
@@ -699,6 +731,7 @@ function M.start(layout)
         end
     end
 
+    local kc_want
     apply(cfg)
     pcall(run, "sh", { "-c", READ }, function(out, code)
         if code == 0 and out and out ~= "" then
@@ -712,6 +745,7 @@ function M.start(layout)
         fact.desk_cd_ready = true
         fact.desk_wx_ready = true
         if truthy(fact.desk_wx_on) then center.refresh_weather(false) end
+        if kc_want then kc_want() end
         save()
     end)
 
@@ -729,6 +763,7 @@ function M.start(layout)
         run("sh", { "-c", 'printf %s "${PLEAMAR_SHELL_ROOT:-}"' }, function(out)
             if out then shell_root = tostring(out):gsub("%s+$", "") end
             center.refresh_root()
+            if kc_want then kc_want() end
         end)
     end
 
@@ -1048,16 +1083,28 @@ function M.start(layout)
                 or "Next in less than a minute"
         end
     end
-    local function next_wallpaper()
-        if #wall_files == 0 then return end
+    local function step_wallpaper(delta)
+        local n = #wall_files
+        if n == 0 then return end
         local current = tostring(text.wallpaper or "")
         local at = 0
         for i, p in ipairs(wall_files) do
             if p == current then at = i break end
         end
-        local next = wall_files[(at % #wall_files) + 1]
-        if next then set_wallpaper(next, true) end
+        local idx
+        if at == 0 then
+            idx = delta < 0 and n or 1
+        else
+            idx = ((at - 1 + delta) % n + n) % n + 1
+        end
+        local picked = wall_files[idx]
+        if picked and picked ~= current then
+            fact.wp_page = math.floor((idx - 1) / 9)
+            set_wallpaper(picked, true)
+        end
     end
+    local function next_wallpaper() step_wallpaper(1) end
+    local function prev_wallpaper() step_wallpaper(-1) end
     every(60000, function()
         if not screen_active() then return end
         if not truthy(fact.wall_auto) or #wall_files == 0 then return end
@@ -1485,6 +1532,195 @@ function M.start(layout)
         if cava_wanted() and not cava then start_cava() end
     end)
 
+    --  ── keycast: floating glass keypress OSD ────────────────────────────
+    --  Spawns `bin/pleamar-keycast` (stdlib Linux evdev reader, 0% idle CPU)
+    --  ONLY while `kc_on` is enabled and the screen is awake & unlocked.
+    --  Kills the helper and wipes any buffered keystrokes immediately on lock,
+    --  DPMS-off, or toggle-off so neither CPU/GPU nor keystroke history lingers.
+    local kc_proc = nil
+    local kc_entries = {}
+    local kc_fade_gen = 0
+
+    local function kc_text_width(s)
+        local w = 0
+        local i, n = 1, #s
+        while i <= n do
+            local b = s:byte(i)
+            if b >= 224 and b < 240 then
+                w = w + 10.6
+                i = i + 3
+            elseif b >= 192 and b < 224 then
+                w = w + 9.4
+                i = i + 2
+            else
+                local ch = s:sub(i, i)
+                if ch == " " then
+                    w = w + 4.8
+                elseif ch == "W" or ch == "M" then
+                    w = w + 13.4
+                elseif ch == "I" or ch == "i" or ch == "l" or ch == "t" or ch == "f" or ch == "r"
+                    or ch == "1" or ch == "." or ch == "," or ch == ":" or ch == ";"
+                    or ch == "'" or ch == "`" or ch == "|" then
+                    w = w + 6.4
+                elseif ch >= "A" and ch <= "Z" then
+                    w = w + 10.4
+                elseif ch >= "0" and ch <= "9" then
+                    w = w + 9.6
+                elseif ch == "+" then
+                    w = w + 9.6
+                else
+                    w = w + 8.8
+                end
+                i = i + 1
+            end
+        end
+        return w
+    end
+
+    local function kc_pill_width(label, has_badge)
+        local bw = has_badge and 30 or 0
+        return math.max(44, math.ceil(kc_text_width(label) + 28 + bw))
+    end
+
+    local function kc_sync_model()
+        local rows = {}
+        local x = 0
+        local gap = 10
+        local n = #kc_entries
+        for i = 1, n do
+            local e = kc_entries[i]
+            local has_badge = e.repeat_n > 1
+            local pw = kc_pill_width(e.label, has_badge)
+            rows[i] = {
+                label = e.label,
+                badge = has_badge and ("×" .. tostring(e.repeat_n)) or "",
+                has_badge = has_badge,
+                is_chord = e.is_chord,
+                is_latest = (i == n),
+                px = x,
+                pw = pw,
+            }
+            x = x + pw + (i < n and gap or 0)
+        end
+        model.kc_keys = rows
+        fact.kc_count = n
+        fact.kc_row_w = n > 0 and x or 294
+    end
+
+    local function kc_clear_now()
+        kc_fade_gen = kc_fade_gen + 1
+        kc_entries = {}
+        model.kc_keys = {}
+        fact.kc_count = 0
+        fact.kc_active = false
+        fact.kc_row_w = 294
+    end
+
+    local function kc_push(ev)
+        if not truthy(fact.kc_on) or not screen_active() then return end
+        local mode = math.floor(clamp(number(fact.kc_mode, 0), 0, 1))
+        if mode == 1 and not ev.chord and not ev.special then return end
+        local label = tostring(ev.label or "")
+        if label == "" then return end
+
+        --  If the previous burst already faded out, start a clean row.
+        if not truthy(fact.kc_active) then
+            kc_entries = {}
+        end
+
+        local is_chord = truthy(ev.chord)
+        local last = kc_entries[#kc_entries]
+        if last and last.label == label and last.is_chord == is_chord then
+            last.repeat_n = math.min(99, last.repeat_n + 1)
+        else
+            kc_entries[#kc_entries + 1] = {
+                label = label,
+                is_chord = is_chord,
+                repeat_n = 1,
+            }
+            while #kc_entries > 6 do
+                table.remove(kc_entries, 1)
+            end
+        end
+
+        kc_sync_model()
+        fact.kc_active = true
+        fact.kc_seq = number(fact.kc_seq, 0) + 1
+
+        kc_fade_gen = kc_fade_gen + 1
+        local mine = kc_fade_gen
+        local delay_ms = math.floor(clamp(number(fact.kc_timeout, 2), 1, 5) * 1000)
+        after(delay_ms, function()
+            if mine ~= kc_fade_gen then return end
+            fact.kc_active = false
+            --  Wipe keystroke history shortly after the fade-out finishes.
+            after(450, function()
+                if mine ~= kc_fade_gen then return end
+                kc_entries = {}
+                model.kc_keys = {}
+                fact.kc_count = 0
+                fact.kc_row_w = 294
+            end)
+        end)
+    end
+
+    local function stop_keycast()
+        if kc_proc then
+            kill(kc_proc, "term")
+            kc_proc = nil
+        end
+        fact.kc_drag = false
+        kc_clear_now()
+    end
+
+    local function start_keycast()
+        if kc_proc or shell_root == "" then return end
+        fact.kc_perm_err = false
+        local cmd = "exec python3 -u " .. shq(shell_root .. "/bin/pleamar-keycast")
+        local mine
+        mine = spawn("sh", { "-c", cmd }, function(line)
+            if kc_proc ~= mine or not line or line == "" then return end
+            local ok, ev = pcall(json.decode, line)
+            if not ok or type(ev) ~= "table" then return end
+            if ev.error == "permission" then
+                fact.kc_perm_err = true
+                log("keycast: /dev/input permission denied (user must be in the 'input' group)")
+                return
+            end
+            if ev.ready then
+                fact.kc_perm_err = false
+                return
+            end
+            if ev.label then
+                kc_push(ev)
+            end
+        end, function(code)
+            if kc_proc == mine then
+                kc_proc = nil
+                if code == 13 then fact.kc_perm_err = true end
+            end
+        end)
+        kc_proc = mine
+    end
+
+    local function kc_wanted()
+        return truthy(fact.kc_on) and screen_active()
+    end
+
+    kc_want = function()
+        if kc_wanted() then
+            start_keycast()
+        else
+            stop_keycast()
+        end
+    end
+    kc_want()
+    every(5000, function()
+        if kc_wanted() and not kc_proc and not truthy(fact.kc_perm_err) then
+            start_keycast()
+        end
+    end)
+
     --  ── launcher: one search for apps, files, commands, emoji, clipboard,
     --  wallpapers, windows, the web and arithmetic.  The prefixes are
     --  Vitreus's; the result rows carry an action closure and the scene only
@@ -1757,6 +1993,7 @@ function M.start(layout)
         { "Panel sound: toggle", "action", function() fact.snd_on = not truthy(fact.snd_on) end, "click audio mute" },
         { "Frame music: toggle", "action", function() fact.music_frame_on = not truthy(fact.music_frame_on) end, "notch frame audio" },
         { "Wallpaper: next", "action", function() next_wallpaper() end, "background picture next rotate" },
+        { "Wallpaper: previous", "action", function() prev_wallpaper() end, "background picture previous prev back rotate" },
         { "Screenshot", "action", function() shell("niri msg action screenshot-screen") end, "capture image screen" },
         { "Home folder", "action", function() shell("xdg-open " .. shq("$HOME") .. " >/dev/null 2>&1") end, "files folder documents" },
         { "Terminal", "action", function() shell("setsid -f kitty >/dev/null 2>&1") end, "shell command term" },
@@ -2128,6 +2365,7 @@ function M.start(layout)
         local active = screen_active()
         center.refresh_sys()
         cava_want()
+        kc_want()
         recompute_quiet()
         if active and not last_screen_active then
             center.on_wake()
@@ -2147,6 +2385,43 @@ function M.start(layout)
     on("fact:desk_wx_compact",    function() save() end)
     on("desk_wx_save",            function() save() end)
     on("desk_wx_reset",           function() fact.desk_wx_x = -1; fact.desk_wx_y = -1; save() end)
+    on("fact:kc_on",              function() fact.kc_perm_err = false; kc_want(); save() end)
+    on("fact:kc_pinned",          function() if truthy(fact.kc_pinned) then fact.kc_drag = false end; save() end)
+    on("fact:kc_style",           function() save() end)
+    on("fact:kc_mode",            function() save() end)
+    on("fact:kc_scale",           function() save() end)
+    on("fact:kc_timeout",         function() save() end)
+    on("kc_save",                 function() save() end)
+    on("kc_reset",                function() fact.kc_x = -1; fact.kc_y = -1; save() end)
+    on("kc_preset", function(v)
+        local p = math.floor(clamp(number(v, 0), 0, 4))
+        if p == 0 then
+            fact.kc_x, fact.kc_y = -1, -1      -- bottom-left (default)
+        elseif p == 1 then
+            fact.kc_x, fact.kc_y = -2, -1      -- bottom-center
+        elseif p == 2 then
+            fact.kc_x, fact.kc_y = -3, -1      -- bottom-right
+        elseif p == 3 then
+            fact.kc_x, fact.kc_y = -1, -2      -- top-left
+        else
+            fact.kc_x, fact.kc_y = -3, -2      -- top-right
+        end
+        save()
+    end)
+    on("ipc_toggle_keycast", function(arg)
+        local mode = tostring(arg or ""):lower()
+        if mode == "on" then
+            fact.kc_on = true
+        elseif mode == "off" then
+            fact.kc_on = false
+        elseif mode == "pin" then
+            fact.kc_pinned = true
+        elseif mode == "unpin" then
+            fact.kc_pinned = false
+        else
+            fact.kc_on = not truthy(fact.kc_on)
+        end
+    end)
     on("bar_order_move", function(code)
         code = math.floor(number(code, -1) + 0.5)
         local slot = math.floor(code / 2) + 1
@@ -2381,6 +2656,8 @@ function M.start(layout)
         local chosen = tostring(text.wall_choice or "")
         if chosen ~= "" then set_wallpaper(chosen, true) end
     end)
+    on("wall_prev", function() prev_wallpaper() end)
+    on("wall_next", function() next_wallpaper() end)
     on("wall_random", function()
         if #wall_files == 0 then return end
         local cur = tostring(text.wallpaper or "")
@@ -2506,7 +2783,7 @@ function M.start(layout)
         center.close()
         if page ~= nil and tostring(page) ~= "" then
             local p = math.floor(number(page, 0))
-            if p >= 0 and p <= 12 then fact.settings_page = p end
+            if p >= 0 and p <= 13 then fact.settings_page = p end
         end
         fact.launch_open = false
         fact.nt_center = false

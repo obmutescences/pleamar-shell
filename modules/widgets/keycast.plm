@@ -1,0 +1,380 @@
+part KeycastOverlay {
+    //  Floating glass Keycast OSD (level: overlay, zero outer background box).
+    //  - Pinned (`kc_pinned == true`): zero active zones (100% click-through),
+    //    hides completely (`show: false`) once faded out so idle GPU/lens cost is 0.
+    //  - Unpinned (`kc_pinned == false`): displays a live draggable glass preview
+    //    with 1:1 full-screen pointer tracking and an inline Pin button.
+    //  - Included after `notch_frame` with explicit `keyboard: none` so surface 0
+    //    and `hints` keyboard routing are never disturbed.
+
+    prop kc_vis = 0 ~sp_calm
+    follow kc_vis = if(kc_on and (kc_active or not kc_pinned), 1, 0)
+
+    prop kc_dg = 0 ~quick
+    follow kc_dg = if(kc_drag, 1, 0)
+
+    prop kc_pop = 0 ~sp_pop
+    on change kc_seq while kc_on and not motion.reduced {
+        impulse kc_pop 2.4
+    }
+
+    //  Single keycap pill (4 selectable styles, zero outer container).
+    component KcPill(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        s: number,
+        idx: number,
+        label: text,
+        badge: text,
+        has_badge: bool,
+        is_chord: bool,
+        is_latest: bool,
+        vis: number,
+        pop: number
+    ) {
+        let kp.r = 12.5 * s
+        let kp.lat = if(is_latest, 1, 0)
+        let kp.ch = if(is_chord, 1, 0)
+        let kp.sc = 1 + if(is_latest, pop, 0)
+        let kp.al = clamp(vis, 0, 1)
+        let kp.bdg_w = if(has_badge, 30 * s, 0)
+        let kp.txt_cx = x + (w - kp.bdg_w) / 2
+        let kp.txt_cy = y + h / 2 - if(kc_style == 2, 1.2 * s, 0)
+        let kp.col = if(is_chord, mix(ink, primary, 0.52), ink)
+
+        group {
+            pivot: x + w / 2, y + h / 2
+            scale: kp.sc
+            opacity: kp.al
+
+            //  Style 0 · Liquid Glass (true optical glass refraction per keycap, no outer backdrop)
+            group {
+                show: kc_style == 0
+                body {
+                    color: mix(tint, primary, if(is_chord, 0.22, 0.04))
+                    glass: 100%
+                    opacity: (44% + 10% * kp.lat + 4% * kp.ch) * kp.al
+                    lens: glass_bend
+                    frost: 0.16 - 0.04 * kp.lat
+                    tint: 0.09 + 0.07 * kp.ch
+                    smoke: 0.28 - 0.06 * kp.lat
+                    milk: 0.05 + 0.04 * kp.lat
+                    refraction: 1.12 + 0.12 * kp.lat
+                    dispersion: 1.45 + 0.2 * kp.lat
+                    dome: 0.04
+                    mirror: 1.45 + 0.18 * kp.lat
+                    highlight: 1.55 + 0.22 * kp.lat
+                    ripple: glass_ripple * 0.5
+                    rim: (56% + 20% * kp.lat) * kp.al
+                    border: 0.95, mix(#ffffff38, if(is_chord, primary, #ffffff82), 0.35 + 0.5 * kp.lat)
+                    shine: x + w * 0.35, y + 6 * s
+                    shadow: 0, 5 * s, 16 * s, 28% * kp.al, #000000
+                    box { from: x, y; size: w, h; corner: kp.r }
+                }
+            }
+
+            //  Style 1 · Crystal Glass (frosted translucent crystal, lens: false -> zero screencopy)
+            group {
+                show: kc_style == 1
+                body {
+                    color: mix(tint, primary, if(is_chord, 0.22, 0.05))
+                    glass: 100%
+                    opacity: (52% + 8% * kp.lat) * kp.al
+                    lens: false
+                    frost: 0.24
+                    tint: 0.12 + 0.06 * kp.ch
+                    smoke: 0.36 - 0.05 * kp.lat
+                    milk: 0.06 + 0.04 * kp.lat
+                    mirror: 1.35 + 0.2 * kp.lat
+                    highlight: 1.48 + 0.22 * kp.lat
+                    rim: (52% + 20% * kp.lat) * kp.al
+                    border: 1, mix(#ffffff34, if(is_chord, primary, #ffffff7c), 0.35 + 0.5 * kp.lat)
+                    shine: x + w * 0.35, y + 6 * s
+                    shadow: 0, 4 * s, 14 * s, 26% * kp.al, #000000
+                    box { from: x, y; size: w, h; corner: kp.r }
+                }
+            }
+
+            //  Style 2 · Sculpted Keycap (tactile translucent mechanical keycap with 3D ledge)
+            group {
+                show: kc_style == 2
+                //  Lower keycap skirt / depth ledge.
+                body {
+                    color: mix(deep, #000000, 0.35)
+                    opacity: 68% * kp.al
+                    shadow: 0, 4 * s, 12 * s, 30% * kp.al, #000000
+                    box { from: x, y + 2.6 * s; size: w, h - 1.2 * s; corner: kp.r }
+                }
+                //  Raised translucent keycap face.
+                body {
+                    color: mix(panel, primary, if(is_chord, 0.18, 0.04))
+                    opacity: (74% + 8% * kp.lat) * kp.al
+                    border: 1, mix(#ffffff2c, if(is_chord, primary, #ffffff6c), 0.3 + 0.5 * kp.lat)
+                    box { from: x, y; size: w, h - 3 * s; corner: max(5, kp.r - 1.5 * s) }
+                }
+                box {
+                    from: x + kp.r * 0.85, y + 1.4 * s
+                    size: max(6, w - kp.r * 1.7), max(1, 0.9 * s)
+                    corner: 0.5 * s
+                    color: #ffffff
+                    opacity: (12% + 10% * kp.lat) * kp.al
+                }
+            }
+
+            //  Style 3 · Minimal Text (zero pill box, pure floating glowing typography)
+            group {
+                show: kc_style == 3
+                //  Subtle separator dot before non-first tokens.
+                ellipse {
+                    show: idx > 0
+                    at: x - 5 * s, y + h / 2
+                    radius: 2 * s
+                    color: mix(faint, primary, 0.35)
+                    opacity: 55% * kp.al
+                }
+                //  Soft dark legibility halo for bright backgrounds.
+                text label {
+                    at: kp.txt_cx, kp.txt_cy + 1.6 * s
+                    anchor: center
+                    size: 16.5 * s
+                    weight: 700
+                    color: #000000
+                    opacity: 58% * kp.al
+                    family: "Space Grotesk"
+                }
+                text label {
+                    at: kp.txt_cx, kp.txt_cy - 0.5 * s
+                    anchor: center
+                    size: 16.5 * s
+                    weight: 700
+                    color: if(is_chord, primary, ink)
+                    opacity: 24% * kp.al
+                    family: "Space Grotesk"
+                }
+            }
+
+            //  Subtle text drop shadow for legibility over bright white windows (styles 0..2).
+            text label {
+                show: kc_style != 3
+                at: kp.txt_cx, kp.txt_cy + 1.1 * s
+                anchor: center
+                size: 15 * s
+                weight: 700
+                color: #000000
+                opacity: 44% * kp.al
+                family: "Space Grotesk"
+            }
+
+            //  Primary crisp key label.
+            text label {
+                at: kp.txt_cx, kp.txt_cy
+                anchor: center
+                size: if(kc_style == 3, 16.5 * s, 15 * s)
+                weight: 700
+                color: if(kc_style == 3 and is_chord, primary, kp.col)
+                opacity: (90% + 10% * kp.lat) * kp.al
+                family: "Space Grotesk"
+            }
+
+            //  Repeat multiplier badge (e.g. ×3) when the same key is tapped/held.
+            group {
+                show: has_badge
+                let b_cx = x + w - 19 * s
+                box {
+                    show: kc_style != 3
+                    at: b_cx, kp.txt_cy
+                    size: 28 * s, 18 * s
+                    corner: 9 * s
+                    color: primary
+                    opacity: 22% * kp.al
+                }
+                text badge {
+                    show: kc_style == 3
+                    at: b_cx, kp.txt_cy + 1.2 * s
+                    anchor: center
+                    size: 11 * s
+                    weight: 700
+                    color: #000000
+                    opacity: 50% * kp.al
+                    family: "Space Grotesk"
+                }
+                text badge {
+                    at: b_cx, kp.txt_cy
+                    anchor: center
+                    size: 10.5 * s
+                    weight: 700
+                    color: primary
+                    opacity: 96% * kp.al
+                    family: "Space Grotesk"
+                }
+            }
+        }
+    }
+
+    surface keycast {
+        size: full, full
+        anchor: top_left
+        margin: 0
+        level: overlay
+        reserve: -1
+        keyboard: none
+        open: kc_on and screen_on and not session_locked
+        rate: 60, 20 while screen_on and not session_locked and not kc_drag and not kc_active and kc_vis <= 0.01 and kc_pinned, 10 while screen_on and not session_locked and quiet and not kc_drag and not kc_active and kc_vis <= 0.01 and kc_pinned, 1 while not screen_on or session_locked
+
+        let kc_scr_w = max(keycast.width, 1280)
+        let kc_scr_h = max(keycast.height, 720)
+        let kc_sc = clamp(kc_scale / 100, 0.7, 1.8)
+        let kc_h = 44 * kc_sc
+        let kc_pad_x = 28
+        let kc_pad_b = 32
+        let kc_pad_t = max(notch_clock_h + 22, 78)
+
+        let kc_live_keys = kc_count > 0 and (kc_active or kc_pinned)
+        let kc_sample = not kc_pinned and not kc_live_keys
+        let kc_base_w = if(kc_sample, 294, max(44, kc_row_w))
+        let kc_w_cur = kc_base_w * kc_sc
+
+        //  Positioning: default (-1, -1) is bottom-left; negative sentinels track
+        //  preset anchors dynamically as width/scale changes; >=0 is custom drag px.
+        let kc_pos_x = if(kc_x == -1, kc_pad_x,
+                       if(kc_x == -2, max(12, (kc_scr_w - kc_w_cur) / 2),
+                       if(kc_x == -3, max(12, kc_scr_w - kc_w_cur - kc_pad_x),
+                          clamp(kc_x, 12, max(12, kc_scr_w - kc_w_cur - 12)))))
+        let kc_pos_y = if(kc_y == -1, max(12, kc_scr_h - kc_h - kc_pad_b),
+                       if(kc_y == -2, kc_pad_t,
+                          clamp(kc_y, 12, max(12, kc_scr_h - kc_h - 12))))
+
+        //  Inline unpinned toolbar sits above when lower on screen, below when near top.
+        let kc_bar_above = kc_pos_y > 68
+        let kc_bar_y = if(kc_bar_above, kc_pos_y - 30, kc_pos_y + kc_h + 8)
+        let kc_pin_x = clamp(kc_pos_x + 126, 12, max(12, kc_scr_w - 72))
+
+        let kc_bump = clamp(kc_pop, -0.03, 0.09)
+        let kc_v = clamp(kc_vis, 0, 1)
+
+        //  Interactive zones: ONLY active while unpinned (`not kc_pinned`).
+        //  When pinned, zero active zones -> 100% click-through across the entire screen.
+        zone box kc_pin_btn {
+            from: kc_pin_x, kc_bar_y
+            size: 56, 22
+            corner: 11
+            cursor: pointer
+            active: kc_on and not kc_pinned and not kc_drag
+            label: "Pin keycast position"
+        }
+        on press kc_pin_btn {
+            emit ui_sound
+            kc_pinned = true
+        }
+        on press right kc_pin_btn { }
+
+        zone box kc_grip {
+            from: if(kc_drag, 0, max(0, kc_pos_x - 8)), if(kc_drag, 0, max(0, kc_pos_y - 8))
+            size: if(kc_drag, kc_scr_w, kc_w_cur + 16), if(kc_drag, kc_scr_h, kc_h + 16)
+            corner: if(kc_drag, 0, 16)
+            cursor: pointer
+            active: kc_on and not kc_pinned
+            label: "Drag keycast position"
+        }
+        on press kc_grip while not kc_pin_btn.hover {
+            kc_ox = kc_pos_x
+            kc_oy = kc_pos_y
+            kc_drag = true
+        }
+        on drag kc_grip while kc_drag {
+            kc_x = clamp(kc_ox + drag.dx, 12, max(12, kc_scr_w - kc_w_cur - 12))
+            kc_y = clamp(kc_oy + drag.dy, 12, max(12, kc_scr_h - kc_h - 12))
+        }
+        on release kc_grip while kc_drag {
+            kc_drag = false
+            emit kc_save
+        }
+        on press right kc_grip { }
+
+        //  Visible overlay group (completely hidden when faded out & pinned -> 0 GPU/lens cost).
+        group {
+            show: kc_on and kc_v > 0.01
+            let kc_slide = (1 - kc_v) * 8 * kc_sc
+
+            //  Subtle placement frame + inline Pin button shown ONLY while unpinned.
+            group {
+                show: not kc_pinned
+                let h_pin = kc_pin_btn.hover
+                box {
+                    from: kc_pos_x - 7, kc_pos_y - 7 + kc_slide
+                    size: kc_w_cur + 14, kc_h + 14
+                    corner: 15 * kc_sc
+                    stroke: 1.2
+                    color: mix(primary, ink, 0.25)
+                    opacity: (44% + 42% * kc_dg) * kc_v
+                }
+                //  Hint pill + Pin button (floats lightly above/below, never boxes the keys).
+                body {
+                    color: panel
+                    opacity: 76% * kc_v
+                    border: 0.9, mix(#ffffff28, primary, 0.45)
+                    box { from: kc_pos_x, kc_bar_y + kc_slide; size: 118, 22; corner: 11 }
+                }
+                text "拖动调整位置" {
+                    at: kc_pos_x + 59, kc_bar_y + 11 + kc_slide
+                    anchor: center
+                    size: 10.5
+                    weight: 600
+                    color: ink
+                    opacity: 90% * kc_v
+                    family: "Noto Sans CJK SC"
+                }
+                body {
+                    color: mix(panel, primary, 0.22 + 0.16 * h_pin)
+                    opacity: 84% * kc_v
+                    border: 1, primary
+                    box { from: kc_pin_x, kc_bar_y + kc_slide; size: 56, 22; corner: 11 }
+                }
+                text "固定" {
+                    at: kc_pin_x + 28, kc_bar_y + 11 + kc_slide
+                    anchor: center
+                    size: 10.5
+                    weight: 700
+                    color: primary
+                    opacity: kc_v
+                    family: "Noto Sans CJK SC"
+                }
+            }
+
+            //  Live pressed keycaps (up to 6 floating pills, zero outer container).
+            group {
+                show: kc_live_keys
+                repeat i in 0..6 {
+                    group {
+                        show: i < kc_keys.count
+                        KcPill(
+                            kc_pos_x + kc_keys.$i.px * kc_sc,
+                            kc_pos_y + kc_slide,
+                            kc_keys.$i.pw * kc_sc,
+                            kc_h,
+                            kc_sc,
+                            i,
+                            kc_keys.$i.label,
+                            kc_keys.$i.badge,
+                            kc_keys.$i.has_badge,
+                            kc_keys.$i.is_chord,
+                            kc_keys.$i.is_latest,
+                            kc_v,
+                            kc_bump
+                        )
+                    }
+                }
+            }
+
+            //  Interactive placement sample when unpinned and no live keys are showing.
+            group {
+                show: kc_sample
+                KcPill(kc_pos_x,                  kc_pos_y + kc_slide, 114 * kc_sc, kc_h, kc_sc, 0, "Super + K", "",   false, true,  false, kc_v, 0)
+                KcPill(kc_pos_x + 124 * kc_sc,    kc_pos_y + kc_slide, 96 * kc_sc,  kc_h, kc_sc, 1, "Shift + P", "",   false, true,  false, kc_v, 0)
+                KcPill(kc_pos_x + 230 * kc_sc,    kc_pos_y + kc_slide, 64 * kc_sc,  kc_h, kc_sc, 2, "A",         "×3", true,  false, true,  kc_v, 0)
+            }
+        }
+    }
+}

@@ -38,9 +38,13 @@ part NotchFrame {
     let nf_g_pair_w = 266 * (nf_g_h / 88)
     let nf_g_sec_w = 108 * ((nf_fs * 0.56) / 88)
     let nf_g_wt = clamp(bar_num_weight, 70, 145) / 100
-    let nf_clk_w = if(nf_glass_on,
+    let nf_cd_ic_s = clamp(nf_fs / 18, 0.78, 1.25)
+    let nf_cd_ic_d = 13.4 * nf_cd_ic_s
+    let nf_cd_ic_adv = nf_cd_ic_d + 6
+    let nf_clk_digits_w = if(nf_glass_on,
         nf_g_pair_w + if(bar_show_secs, 4 + nf_g_sec_w, 0),
         max(nf_clk_m.width, nf_fs * 2.8) + if(bar_show_secs, nf_fs * 1.1, 0))
+    let nf_clk_w = nf_cd_ic_adv + nf_clk_digits_w
     let nf_dot_w = max(nf_dot_m.width, 4)
     let nf_d_w = if(bar_has_date, if(nf_glass_on, nf_g_pair_w, nf_date_m.width), 0)
     let nf_l_w = if(bar_has_lunar, nf_lunar_m.width, 0)
@@ -48,7 +52,8 @@ part NotchFrame {
     let nf_sep1 = bar_has_date and bar_has_lunar
     let nf_sep2 = (bar_has_date or bar_has_lunar) and bar_has_weekday
     let nf_before_week_w = nf_d_w + if(nf_sep1, 10 + nf_dot_w, 0) + nf_l_w
-    let nf_date_w = nf_before_week_w + if(nf_sep2, 6, 0) + nf_w_w
+    let nf_date_text_w = nf_before_week_w + if(nf_sep2, 6, 0) + nf_w_w
+    let nf_date_w = if(bar_date_any, nf_cd_ic_adv + nf_date_text_w, 0)
     let nf_ring_r = clamp(nf_fs * 0.46, 6.8, 10.5)
     let nf_ring_w = clamp(nf_fs * 0.21, 2.8, 4.4) * nf_g_wt
     let nf_cap_w = clamp(nf_fs * 0.62, 9.5, 13.5)
@@ -469,12 +474,30 @@ part NotchFrame {
         let nf.hr = if(nf.vis, tick.hour, 0)
         let nf.min = if(nf.vis, tick.minute, 0)
         let nf.sec = if(nf.vis, tick.second, 0)
+        let nf.clk_x0 = nf.clock_x - nf_w_clk / 2
+        let nf.clk_tx = nf.clk_x0 + nf_cd_ic_adv
+        let nf.g_cy = if(nf_stacked, nf.clock_h / 2 - nf_fs * 0.58, nf.bar_cy)
+        let nf.clk_ic_scale = nf_cd_ic_s * min(nf.ic_s, 1.04)
+
+        //  Clock icon (primary dial with live hour & minute hands).
+        group {
+            move: nf.clk_x0 + nf_cd_ic_d / 2, nf.g_cy
+            pivot: 0, 0
+            scale: nf.clk_ic_scale
+            let nf.m_ang = nf.min * 6 - 90
+            let nf.h_ang = (mod(nf.hr, 12) + nf.min / 60) * 30 - 90
+            ellipse { at: 0, 0; radius: 6.2; color: primary; opacity: 16% }
+            ellipse { at: 0, 0; radius: 6.2; stroke: 1.45; color: primary; opacity: 92% }
+            line { from: 0, 0; to: 3.6 * cos(nf.m_ang), 3.6 * sin(nf.m_ang); width: 1.25; color: primary; opacity: 96% }
+            line { from: 0, 0; to: 2.4 * cos(nf.h_ang), 2.4 * sin(nf.h_ang); width: 1.45; color: ink; opacity: 94% }
+            ellipse { at: 0, 0; radius: 0.95; color: primary; opacity: 98% }
+        }
 
         //  Clock: Plain type row OR Vitreus single-stroke Glass digits.
         row {
             show: not nf_glass_on
-            at: nf.clock_x, nf.clock_y
-            anchor: center
+            at: nf.clk_tx, nf.clock_y
+            anchor: left
             gap: 0
             align: end
             text "{floor(nf.hr / 10)}" { size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk" }
@@ -488,22 +511,38 @@ part NotchFrame {
         }
         group {
             show: nf_glass_on
-            let nf.g_cy = if(nf_stacked, nf.clock_h / 2 - nf_fs * 0.58, nf.bar_cy)
-            BarGlassPair(floor(nf.hr / 10), mod(nf.hr, 10), floor(nf.min / 10), mod(nf.min, 10), 0, nf.clock_x - nf_w_clk / 2, nf.g_cy, nf_g_h, nf_g_wt, nf.gm_col_a, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_a, nf.gm_glow, nf.gm_op)
+            BarGlassPair(floor(nf.hr / 10), mod(nf.hr, 10), floor(nf.min / 10), mod(nf.min, 10), 0, nf.clk_tx, nf.g_cy, nf_g_h, nf_g_wt, nf.gm_col_a, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_a, nf.gm_glow, nf.gm_op)
             group {
                 show: bar_show_secs
-                BarGlassNum2(floor(nf.sec / 10), mod(nf.sec, 10), nf.clock_x - nf_w_clk / 2 + nf_g_pair_w + 4, nf.g_cy + nf_fs * 0.16, nf_fs * 0.56, nf_g_wt, nf.gm_col_b, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_b, nf.gm_glow, nf.gm_op)
+                BarGlassNum2(floor(nf.sec / 10), mod(nf.sec, 10), nf.clk_tx + nf_g_pair_w + 4, nf.g_cy + nf_fs * 0.16, nf_fs * 0.56, nf_g_wt, nf.gm_col_b, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_b, nf.gm_glow, nf.gm_op)
             }
         }
-        //  Date (Plain text or Vitreus Glass MM-DD), lunar date and weekday (`·周二`).
-        text bar_date_txt { at: nf.date_x, nf.date_y; anchor: left center; size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk"; measure: nf_date_m; show: bar_has_date and not nf_glass_on }
+        //  Date icon (secondary calendar card) + Date (Plain or Glass MM-DD), lunar date & weekday.
+        let nf.date_tx = nf.date_x + nf_cd_ic_adv
+        group {
+            show: bar_date_any
+            move: nf.date_x + nf_cd_ic_d / 2, nf.date_y
+            pivot: 0, 0
+            scale: nf.clk_ic_scale
+            box { at: 0, 0.8; size: 12, 10.4; corner: 2.5; color: secondary; opacity: 16% }
+            box { at: 0, 0.8; size: 12, 10.4; corner: 2.5; stroke: 1.45; color: secondary; opacity: 92% }
+            line { from: -5.6, -1.5; to: 5.6, -1.5; width: 1.2; color: secondary; opacity: 82% }
+            line { from: -3.0, -6.1; to: -3.0, -3.7; width: 1.45; color: secondary; opacity: 96% }
+            line { from: 3.0, -6.1; to: 3.0, -3.7; width: 1.45; color: secondary; opacity: 96% }
+            ellipse { at: -2.4, 1.3; radius: 0.9; color: ink; opacity: 82% }
+            ellipse { at: 0.2, 1.3; radius: 0.9; color: secondary; opacity: 96% }
+            ellipse { at: 2.8, 1.3; radius: 0.9; color: ink; opacity: 82% }
+            ellipse { at: -2.4, 3.7; radius: 0.9; color: ink; opacity: 72% }
+            ellipse { at: 0.2, 3.7; radius: 0.9; color: ink; opacity: 72% }
+        }
+        text bar_date_txt { at: nf.date_tx, nf.date_y; anchor: left center; size: nf_fs; weight: 600; color: aqua; family: "Space Grotesk"; measure: nf_date_m; show: bar_has_date and not nf_glass_on }
         group {
             show: bar_has_date and nf_glass_on
-            BarGlassPair(bar_mon_d0, bar_mon_d1, bar_day_d0, bar_day_d1, 1, nf.date_x, nf.date_y, nf_g_h, nf_g_wt, nf.gm_col_b, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_b, nf.gm_glow, nf.gm_op)
+            BarGlassPair(bar_mon_d0, bar_mon_d1, bar_day_d0, bar_day_d1, 1, nf.date_tx, nf.date_y, nf_g_h, nf_g_wt, nf.gm_col_b, nf.gm_gl, nf.gm_lens, nf.gm_rim, nf.gm_fr, nf.gm_tint, nf.gm_milk, nf.gm_vivid, nf.gm_mir, nf.gm_hi, nf.gm_glow_b, nf.gm_glow, nf.gm_op)
         }
-        text "·" { at: nf.date_x + nf_d_w + 5, nf.date_y; anchor: left center; size: nf_sub_fs; color: azure; opacity: 80%; family: "Noto Sans CJK SC"; show: nf_sep1 }
-        text bar_lunar_txt { at: nf.date_x + nf_d_w + if(nf_sep1, 10 + nf_dot_w, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 600; color: aqua; family: "Noto Sans CJK SC"; measure: nf_lunar_m; show: bar_has_lunar }
-        text bar_weekday_txt { at: nf.date_x + nf_before_week_w + if(nf_sep2, 6, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 500; color: azure; family: "Noto Sans CJK SC"; measure: nf_week_m; show: bar_has_weekday }
+        text "·" { at: nf.date_tx + nf_d_w + 5, nf.date_y; anchor: left center; size: nf_sub_fs; color: azure; opacity: 80%; family: "Noto Sans CJK SC"; show: nf_sep1 }
+        text bar_lunar_txt { at: nf.date_tx + nf_d_w + if(nf_sep1, 10 + nf_dot_w, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 600; color: aqua; family: "Noto Sans CJK SC"; measure: nf_lunar_m; show: bar_has_lunar }
+        text bar_weekday_txt { at: nf.date_tx + nf_before_week_w + if(nf_sep2, 6, 0), nf.date_y; anchor: left center; size: nf_sub_fs; weight: 500; color: azure; family: "Noto Sans CJK SC"; measure: nf_week_m; show: bar_has_weekday }
         //  Snap resets to 0 with ~0ms (not ~10ms): ultra-short non-zero springs
         //  (<=16ms) diverge to NaN under 1fps hidden-surface throttling, hiding the digit.
         on change tick.second while bar_show_secs and not nf_glass_on and not motion.reduced and screen_on and not session_locked {
