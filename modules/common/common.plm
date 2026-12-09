@@ -331,6 +331,10 @@ part Common {
     fact frame_wave_on = true
     fact frame_wave_strength: number = 100
     fact frame_wave_speed: number = 100
+    //  Idle four-edge frame water wave (warps existing glass frame when no music plays; height 2..28 px, speed 20..200%).
+    fact edge_wave_on = true
+    fact edge_wave_height: number = 10
+    fact edge_wave_speed: number = 100
     //  0 Liquid · 1 Clear · 2 Smoked · 3 Milky · 4 Mirror
     event glass_preset ->
     fact glass_tint: number = 58
@@ -736,6 +740,8 @@ part Common {
     follow panel_water_knob = panel_water_on
     prop frame_wave_knob = 0 ~quick
     follow frame_wave_knob = frame_wave_on
+    prop edge_wave_knob = 1 ~quick
+    follow edge_wave_knob = edge_wave_on
 
     //  Panels and the launcher.  They share the bar's facts and the same glass.
     fact panel_open = false

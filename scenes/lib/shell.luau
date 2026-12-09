@@ -199,6 +199,9 @@ function M.start(layout)
         frame_wave_on = true,
         frame_wave_strength = 100,
         frame_wave_speed = 100,
+        edge_wave_on = true,
+        edge_wave_height = 10,
+        edge_wave_speed = 100,
         slider_fill = 0,
         glass_preset_i = 0,
         weather_city = "",
@@ -440,6 +443,9 @@ function M.start(layout)
         if type(saved.frame_wave_on) == "boolean" then cfg.frame_wave_on = saved.frame_wave_on end
         cfg.frame_wave_strength = math.floor(clamp(number(saved.frame_wave_strength, cfg.frame_wave_strength), 0, 200))
         cfg.frame_wave_speed = math.floor(clamp(number(saved.frame_wave_speed, cfg.frame_wave_speed), 0, 200))
+        if type(saved.edge_wave_on) == "boolean" then cfg.edge_wave_on = saved.edge_wave_on end
+        cfg.edge_wave_height = math.floor(clamp(number(saved.edge_wave_height, cfg.edge_wave_height), 2, 28))
+        cfg.edge_wave_speed = math.floor(clamp(number(saved.edge_wave_speed, cfg.edge_wave_speed), 20, 200))
         cfg.slider_fill = math.floor(clamp(number(saved.slider_fill, cfg.slider_fill), 0, 4))
         cfg.glass_preset_i = math.floor(clamp(number(saved.glass_preset_i, cfg.glass_preset_i), -1, 4))
         if type(saved.weather_city) == "string" then
@@ -570,6 +576,9 @@ function M.start(layout)
         fact.frame_wave_on = cfg.frame_wave_on
         fact.frame_wave_strength = cfg.frame_wave_strength
         fact.frame_wave_speed = cfg.frame_wave_speed
+        fact.edge_wave_on = cfg.edge_wave_on
+        fact.edge_wave_height = cfg.edge_wave_height
+        fact.edge_wave_speed = cfg.edge_wave_speed
         fact.slider_fill = cfg.slider_fill
         fact.glass_preset_i = cfg.glass_preset_i
     end
@@ -691,6 +700,9 @@ function M.start(layout)
             frame_wave_on = truthy(fact.frame_wave_on),
             frame_wave_strength = number(fact.frame_wave_strength, 100),
             frame_wave_speed = number(fact.frame_wave_speed, 100),
+            edge_wave_on = truthy(fact.edge_wave_on),
+            edge_wave_height = math.floor(clamp(number(fact.edge_wave_height, 10), 2, 28)),
+            edge_wave_speed = math.floor(clamp(number(fact.edge_wave_speed, 100), 20, 200)),
             slider_fill = number(fact.slider_fill, 0),
             glass_preset_i = number(fact.glass_preset_i, 0),
         }
@@ -2514,6 +2526,9 @@ function M.start(layout)
     on("fact:frame_wave_on", function() save() end)
     on("fact:frame_wave_strength", function() save() end)
     on("fact:frame_wave_speed", function() save() end)
+    on("fact:edge_wave_on", function() save() end)
+    on("fact:edge_wave_height", function() save() end)
+    on("fact:edge_wave_speed", function() save() end)
 
     on("text:font_query", function() refresh_fonts() end)
     on("weather_apply", function()

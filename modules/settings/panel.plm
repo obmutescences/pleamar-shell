@@ -70,6 +70,10 @@ part ConfigPanel {
     prop cp_sc_th = 0 ~quick
     follow cp_sc_th = cp_sc_th_to
 
+    fact cp_sc_mo_to = 0
+    prop cp_sc_mo = 0 ~quick
+    follow cp_sc_mo = cp_sc_mo_to
+
     //  Random die click-spin on Wallpaper page.
     fact cp_die_n = 0
     prop cp_die_rot = 0 ~sp_pop
@@ -155,6 +159,9 @@ part ConfigPanel {
     measure m_mo_wave
     measure m_mo_wstr
     measure m_mo_wspd
+    measure m_mo_ew
+    measure m_mo_ewh
+    measure m_mo_ewsp
     measure m_lk_blur
     measure m_lk_clk
     measure m_lk_secs
@@ -228,6 +235,8 @@ part ConfigPanel {
     let cp.pop_pct = clamp(drawer_pop / 200, 0, 1)
     let cp.wave_pct = clamp(frame_wave_strength / 200, 0, 1)
     let cp.wave_speed_pct = clamp(frame_wave_speed / 200, 0, 1)
+    let cp.ew_h_pct = clamp((edge_wave_height - 2) / 26, 0, 1)
+    let cp.ew_s_pct = clamp((edge_wave_speed - 20) / 180, 0, 1)
     let cp.idle_lock_pct = clamp(idle_lock_i / 16, 0, 1)
     let cp.idle_off_pct = clamp(idle_off_i / 16, 0, 1)
     let wp.min_pct = clamp((wall_minutes - 1) / 59, 0, 1)
@@ -245,6 +254,7 @@ part ConfigPanel {
         cp_sc_br_to = 0
         cp_sc_lk_to = 0
         cp_sc_th_to = 0
+        cp_sc_mo_to = 0
     }
     on change settings_page {
         cp_gear_n = cp_gear_n + 1
@@ -254,6 +264,7 @@ part ConfigPanel {
         cp_sc_br_to = 0
         cp_sc_lk_to = 0
         cp_sc_th_to = 0
+        cp_sc_mo_to = 0
     }
     on change settings_page while panel_open and settings_page == 3 { cp_focus_font: 1 after 120ms }
     on change settings_page while settings_page != 3 { cp_focus_font: 0 }
@@ -1718,87 +1729,163 @@ part ConfigPanel {
         }
 
         //  ═══════════════════════════════════════════════════════════════
-        //  PAGE 6 · MOTION (fixed fit inside viewport)
+        //  PAGE 6 · MOTION (scrollable: Drawer Spring + Frame Wave + Idle Edge Water)
         //  ═══════════════════════════════════════════════════════════════
         group {
             show: settings_page == 6
-            text "DRAWER SPRING" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            let mo.h = 718
+            let mo.max_s = max(1, mo.h - cp.vh)
+            let mo.sc = clamp(cp_sc_mo, 0, mo.max_s)
+            let mo.off = floor(mo.sc + 0.5)
+            let mo.cue = clamp((mo.max_s - mo.sc) / 28, 0, 1) * clamp(1 - mo.sc / 18, 0, 1)
+            let mo.th = max(44, cp.vh * min(1, cp.vh / mo.h))
 
-            let y0 = 194
-            let h0 = max(cp_motion_track.hover, cp_motion_track.pressed)
-            CpCard(250, y0, 570, 62)
-            text "Motion strength" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_str }
-            CpLeader(266 + m_mo_str.width + 10, cp.sl_x - 10, y0 + 20, h0)
-            text "Bell curve, neck pull and landing spring amplitude." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-            CpSlider(cp.sl_x, y0 + 20, cp.sl_w, cp.motion_pct, h0, cp.mint)
-            text number(drawer_motion, 0, "%") { at: cp.rx, y0 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-            zone box cp_motion_track { from: cp.sl_x - 6, y0 + 8; size: cp.sl_w + 12, 24; cursor: pointer; label: "Motion strength" }
-            on press cp_motion_track { drawer_motion = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-            on drag  cp_motion_track { drawer_motion = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-
-            let y1 = 262
-            let h1 = max(cp_neck_track.hover, cp_neck_track.pressed)
-            CpCard(250, y1, 570, 62)
-            text "Liquid neck" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_neck }
-            CpLeader(266 + m_mo_neck.width + 10, cp.sl_x - 10, y1 + 20, h1)
-            text "How tightly the drawer narrows into the top bar." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-            CpSlider(cp.sl_x, y1 + 20, cp.sl_w, cp.neck_pct, h1, cp.mint)
-            text number(drawer_neck, 0, "%") { at: cp.rx, y1 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-            zone box cp_neck_track { from: cp.sl_x - 6, y1 + 8; size: cp.sl_w + 12, 24; cursor: pointer; label: "Liquid neck" }
-            on press cp_neck_track { drawer_neck = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-            on drag  cp_neck_track { drawer_neck = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-
-            let y2 = 330
-            let h2 = max(cp_pop_track.hover, cp_pop_track.pressed)
-            CpCard(250, y2, 570, 62)
-            text "Centre pop" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_pop }
-            CpLeader(266 + m_mo_pop.width + 10, cp.sl_x - 10, y2 + 20, h2)
-            text "How far drawer content scales up from the middle." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-            CpSlider(cp.sl_x, y2 + 20, cp.sl_w, cp.pop_pct, h2, cp.mint)
-            text number(drawer_pop, 0, "%") { at: cp.rx, y2 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-            zone box cp_pop_track { from: cp.sl_x - 6, y2 + 8; size: cp.sl_w + 12, 24; cursor: pointer; label: "Centre pop" }
-            on press cp_pop_track { drawer_pop = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-            on drag  cp_pop_track { drawer_pop = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-
-            text "FRAME WAVE" { at: 250, 414; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
-
-            let y3 = 430
-            let h3 = max(cp_wave_switch.hover, cp_wave_switch.pressed)
-            CpCard(250, y3, 570, 62)
-            text "Frame wave" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wave }
-            CpLeader(266 + m_mo_wave.width + 10, 746, y3 + 20, h3)
-            text "Bend the frame and drawer rim during motion; sleeps when idle." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-            CpSwitch(756, y3 + 8, 48, 24, if(frame_wave_on, 1, 0), frame_wave_knob, cp_wave_switch.hover, cp_wave_switch.pressed, cp.mint, ink, cp.track)
-            zone box cp_wave_switch { from: 750, y3 + 4; size: 60, 32; corner: 16; cursor: pointer; label: "Toggle frame wave" }
-            on press cp_wave_switch { emit ui_sound; toggle frame_wave_on }
-
-            let d_fw = if(frame_wave_on, 0, 1)
             group {
-                opacity: if(frame_wave_on, 1, 0.42)
-                let y4 = 498
-                let h4 = max(cp_wave_track.hover, cp_wave_track.pressed)
-                CpCard(250, y4, 570, 62)
-                text "Wave strength" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wstr }
-                CpLeader(266 + m_mo_wstr.width + 10, cp.sl_x - 10, y4 + 20, h4, d_fw)
-                text "Displacement along the monitor edges and drawer rim." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-                CpSlider(cp.sl_x, y4 + 20, cp.sl_w, cp.wave_pct, h4, cp.mint, d_fw)
-                text number(frame_wave_strength, 0, "%") { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-                zone box cp_wave_track { from: cp.sl_x - 6, y4 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: frame_wave_on; label: "Wave strength" }
-                on press cp_wave_track { frame_wave_strength = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-                on drag  cp_wave_track { frame_wave_strength = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                clip box { from: cp.vx, cp.vy; size: cp.vw, cp.vh }
+                zone box cp_mo_wheel { from: cp.vx, cp.vy; size: cp.vw, cp.vh }
+                on scroll cp_mo_wheel { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
 
-                let y5 = 566
-                let h5 = max(cp_wave_speed_track.hover, cp_wave_speed_track.pressed)
-                CpCard(250, y5, 570, 62)
-                text "Wave speed" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wspd }
-                CpLeader(266 + m_mo_wspd.width + 10, cp.sl_x - 10, y5 + 20, h5, d_fw)
-                text "How quickly the border wave travels." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-                CpSlider(cp.sl_x, y5 + 20, cp.sl_w, cp.wave_speed_pct, h5, cp.mint, d_fw)
-                text number(frame_wave_speed, 0, "%") { at: cp.rx, y5 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-                zone box cp_wave_speed_track { from: cp.sl_x - 6, y5 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: frame_wave_on; label: "Wave speed" }
-                on press cp_wave_speed_track { frame_wave_speed = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
-                on drag  cp_wave_speed_track { frame_wave_speed = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                group {
+                    move: 0, -mo.off
+                    text "DRAWER SPRING" { at: 250, 184; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+
+                    let y0 = 200
+                    let h0 = max(cp_motion_track.hover, cp_motion_track.pressed)
+                    CpCard(250, y0, 570, 62)
+                    text "Motion strength" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_str }
+                    CpLeader(266 + m_mo_str.width + 10, cp.sl_x - 10, y0 + 20, h0)
+                    text "Bell curve, neck pull and landing spring amplitude." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    CpSlider(cp.sl_x, y0 + 20, cp.sl_w, cp.motion_pct, h0, cp.mint)
+                    text number(drawer_motion, 0, "%") { at: cp.rx, y0 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                    zone box cp_motion_track { from: cp.sl_x - 6, y0 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y0 + 20) - mo.off > 176 and (y0 + 20) - mo.off < 784; label: "Motion strength" }
+                    on scroll cp_motion_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                    on press cp_motion_track { drawer_motion = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                    on drag  cp_motion_track { drawer_motion = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+
+                    let y1 = 268
+                    let h1 = max(cp_neck_track.hover, cp_neck_track.pressed)
+                    CpCard(250, y1, 570, 62)
+                    text "Liquid neck" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_neck }
+                    CpLeader(266 + m_mo_neck.width + 10, cp.sl_x - 10, y1 + 20, h1)
+                    text "How tightly the drawer narrows into the top bar." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    CpSlider(cp.sl_x, y1 + 20, cp.sl_w, cp.neck_pct, h1, cp.mint)
+                    text number(drawer_neck, 0, "%") { at: cp.rx, y1 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                    zone box cp_neck_track { from: cp.sl_x - 6, y1 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y1 + 20) - mo.off > 176 and (y1 + 20) - mo.off < 784; label: "Liquid neck" }
+                    on scroll cp_neck_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                    on press cp_neck_track { drawer_neck = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                    on drag  cp_neck_track { drawer_neck = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+
+                    let y2 = 336
+                    let h2 = max(cp_pop_track.hover, cp_pop_track.pressed)
+                    CpCard(250, y2, 570, 62)
+                    text "Centre pop" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_pop }
+                    CpLeader(266 + m_mo_pop.width + 10, cp.sl_x - 10, y2 + 20, h2)
+                    text "How far drawer content scales up from the middle." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    CpSlider(cp.sl_x, y2 + 20, cp.sl_w, cp.pop_pct, h2, cp.mint)
+                    text number(drawer_pop, 0, "%") { at: cp.rx, y2 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                    zone box cp_pop_track { from: cp.sl_x - 6, y2 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y2 + 20) - mo.off > 176 and (y2 + 20) - mo.off < 784; label: "Centre pop" }
+                    on scroll cp_pop_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                    on press cp_pop_track { drawer_pop = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                    on drag  cp_pop_track { drawer_pop = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+
+                    text "FRAME WAVE" { at: 250, 420; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+
+                    let y3 = 436
+                    let h3 = max(cp_wave_switch.hover, cp_wave_switch.pressed)
+                    CpCard(250, y3, 570, 62)
+                    text "Frame wave" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wave }
+                    CpLeader(266 + m_mo_wave.width + 10, 746, y3 + 20, h3)
+                    text "Bend the frame and drawer rim during motion; sleeps when idle." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    CpSwitch(756, y3 + 8, 48, 24, if(frame_wave_on, 1, 0), frame_wave_knob, cp_wave_switch.hover, cp_wave_switch.pressed, cp.mint, ink, cp.track)
+                    zone box cp_wave_switch { from: 750, y3 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y3 + 20) - mo.off > 176 and (y3 + 20) - mo.off < 784; label: "Toggle frame wave" }
+                    on scroll cp_wave_switch { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                    on press cp_wave_switch { emit ui_sound; toggle frame_wave_on }
+
+                    let d_fw = if(frame_wave_on, 0, 1)
+                    group {
+                        opacity: if(frame_wave_on, 1, 0.42)
+                        let y4 = 504
+                        let h4 = max(cp_wave_track.hover, cp_wave_track.pressed)
+                        CpCard(250, y4, 570, 62)
+                        text "Wave strength" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wstr }
+                        CpLeader(266 + m_mo_wstr.width + 10, cp.sl_x - 10, y4 + 20, h4, d_fw)
+                        text "Displacement along the monitor edges and drawer rim." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        CpSlider(cp.sl_x, y4 + 20, cp.sl_w, cp.wave_pct, h4, cp.mint, d_fw)
+                        text number(frame_wave_strength, 0, "%") { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                        zone box cp_wave_track { from: cp.sl_x - 6, y4 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: frame_wave_on and (y4 + 20) - mo.off > 176 and (y4 + 20) - mo.off < 784; label: "Wave strength" }
+                        on scroll cp_wave_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                        on press cp_wave_track { frame_wave_strength = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                        on drag  cp_wave_track { frame_wave_strength = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+
+                        let y5 = 572
+                        let h5 = max(cp_wave_speed_track.hover, cp_wave_speed_track.pressed)
+                        CpCard(250, y5, 570, 62)
+                        text "Wave speed" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wspd }
+                        CpLeader(266 + m_mo_wspd.width + 10, cp.sl_x - 10, y5 + 20, h5, d_fw)
+                        text "How quickly the border wave travels." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        CpSlider(cp.sl_x, y5 + 20, cp.sl_w, cp.wave_speed_pct, h5, cp.mint, d_fw)
+                        text number(frame_wave_speed, 0, "%") { at: cp.rx, y5 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                        zone box cp_wave_speed_track { from: cp.sl_x - 6, y5 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: frame_wave_on and (y5 + 20) - mo.off > 176 and (y5 + 20) - mo.off < 784; label: "Wave speed" }
+                        on scroll cp_wave_speed_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                        on press cp_wave_speed_track { frame_wave_speed = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                        on drag  cp_wave_speed_track { frame_wave_speed = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
+                    }
+
+                    text "IDLE EDGE WATER" { at: 250, 656; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+
+                    let y6 = 672
+                    let h6 = max(cp_ew_switch.hover, cp_ew_switch.pressed)
+                    CpCard(250, y6, 570, 62)
+                    text "Ambient edge wave" { at: 266, y6 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_ew }
+                    CpLeader(266 + m_mo_ew.width + 10, 746, y6 + 20, h6)
+                    text "Ripple the existing glass frame along all four edges when idle." { at: 266, y6 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    CpSwitch(756, y6 + 8, 48, 24, if(edge_wave_on, 1, 0), edge_wave_knob, cp_ew_switch.hover, cp_ew_switch.pressed, cp.mint, ink, cp.track)
+                    zone box cp_ew_switch { from: 750, y6 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y6 + 20) - mo.off > 176 and (y6 + 20) - mo.off < 784; label: "Toggle ambient edge wave" }
+                    on scroll cp_ew_switch { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                    on press cp_ew_switch { emit ui_sound; toggle edge_wave_on }
+
+                    let d_ew = if(edge_wave_on, 0, 1)
+                    group {
+                        opacity: if(edge_wave_on, 1, 0.42)
+                        let y7 = 740
+                        let h7 = max(cp_ew_h_track.hover, cp_ew_h_track.pressed)
+                        CpCard(250, y7, 570, 62)
+                        text "Edge wave height" { at: 266, y7 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_ewh }
+                        CpLeader(266 + m_mo_ewh.width + 10, cp.sl_x - 10, y7 + 20, h7, d_ew)
+                        text "Wave undulation amplitude of the four glass frame edges." { at: 266, y7 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        CpSlider(cp.sl_x, y7 + 20, cp.sl_w, cp.ew_h_pct, h7, cp.mint, d_ew)
+                        text number(edge_wave_height, 0, " px") { at: cp.rx, y7 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                        zone box cp_ew_h_track { from: cp.sl_x - 6, y7 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: edge_wave_on and (y7 + 20) - mo.off > 176 and (y7 + 20) - mo.off < 784; label: "Edge wave height" }
+                        on scroll cp_ew_h_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                        on press cp_ew_h_track { edge_wave_height = clamp(round(2 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 26), 2, 28) }
+                        on drag  cp_ew_h_track { edge_wave_height = clamp(round(2 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 26), 2, 28) }
+
+                        let y8 = 808
+                        let h8 = max(cp_ew_s_track.hover, cp_ew_s_track.pressed)
+                        CpCard(250, y8, 570, 62)
+                        text "Edge wave speed" { at: 266, y8 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_ewsp }
+                        CpLeader(266 + m_mo_ewsp.width + 10, cp.sl_x - 10, y8 + 20, h8, d_ew)
+                        text "How quickly the idle water flows around the monitor edges." { at: 266, y8 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        CpSlider(cp.sl_x, y8 + 20, cp.sl_w, cp.ew_s_pct, h8, cp.mint, d_ew)
+                        text number(edge_wave_speed, 0, "%") { at: cp.rx, y8 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
+                        zone box cp_ew_s_track { from: cp.sl_x - 6, y8 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: edge_wave_on and (y8 + 20) - mo.off > 176 and (y8 + 20) - mo.off < 784; label: "Edge wave speed" }
+                        on scroll cp_ew_s_track { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
+                        on press cp_ew_s_track { edge_wave_speed = clamp(round(20 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 180), 20, 200) }
+                        on drag  cp_ew_s_track { edge_wave_speed = clamp(round(20 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 180), 20, 200) }
+                    }
+                }
+
+                let mo.cuey = 762 + 2 * sin(cp_clk * 240)
+                CpMoreCue(mo.cue, mo.cuey, mo_cue_hit.hover)
+                zone box mo_cue_hit { at: 535, 762; size: 84, 28; corner: 14; cursor: pointer; active: mo.cue > 0.4; label: "Scroll down" }
+                on press mo_cue_hit { emit ui_sound; cp_sc_mo_to = clamp(cp_sc_mo_to + 160, 0, mo.max_s) }
             }
+
+            box { from: 829, cp.vy; size: 4, cp.vh; corner: 2; color: ink; opacity: 8% }
+            box { from: 829, cp.vy + (cp.vh - mo.th) * clamp(mo.sc / mo.max_s, 0, 1); size: 4, mo.th; corner: 2; color: cp.mint; opacity: 45% + 40% * mo_bar_hit.hover }
+            zone box mo_bar_hit { from: 824, cp.vy; size: 14, cp.vh; cursor: pointer; label: "Scroll Motion settings" }
+            on press mo_bar_hit { cp_sc_mo_to = clamp((((pointer.y - notch_clock_h) - cp.vy) - mo.th / 2) / max(1, cp.vh - mo.th) * mo.max_s, 0, mo.max_s) }
+            on drag  mo_bar_hit { cp_sc_mo_to = clamp((((pointer.y - notch_clock_h) - cp.vy) - mo.th / 2) / max(1, cp.vh - mo.th) * mo.max_s, 0, mo.max_s) }
         }
 
         //  ═══════════════════════════════════════════════════════════════

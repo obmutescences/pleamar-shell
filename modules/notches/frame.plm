@@ -5,6 +5,12 @@ part NotchFrame {
     prop nf_sec_tens = 1 ~quick
     prop nf_cap_t = 0
     spin nf_cap_t by if((nf_m_cpu or nf_m_mem) and screen_on and not session_locked and not motion.reduced, 1, 0)
+    let nf_edge_wanted = screen_on and not session_locked and not motion.reduced and edge_wave_on and not (music_frame_on and music_on)
+    prop nf_edge_fade = 0 ~sp_calm
+    follow nf_edge_fade = if(nf_edge_wanted, 1, 0)
+    let nf_drawer_wave_active = screen_on and not session_locked and not motion.reduced and frame_wave_on and frame_wave_strength > 0.1 and (cp_np > 0.01 or ct_np > 0.01 or la_p > 0.01 or td_np > 0.01) and ((music_frame_on and music_on) or (cp_np > 0.01 and cp_np < 0.995) or (ct_np > 0.01 and ct_np < 0.995) or (la_p > 0.01 and la_p < 0.995) or (td_np > 0.01 and td_np < 0.995) or abs(cp_wobble) > 1 or abs(ct_wobble) > 1 or abs(la_wobble) > 1 or abs(td_wobble) > 1)
+    prop nf_wave_t = 0
+    spin nf_wave_t by if(screen_on and not session_locked and not motion.reduced and (nf_edge_wanted or nf_edge_fade > 0.005 or nf_drawer_wave_active), if(nf_edge_wanted or nf_edge_fade > 0.005, clamp(edge_wave_speed / 100, 0.2, 2.0), clamp(frame_wave_speed / 100, 0.25, 2.0)), 0)
     prop ap_p = 0 ~180ms
     follow ap_p = audio_pick_open
     measure nf_clk_m
@@ -119,7 +125,7 @@ part NotchFrame {
         reserve: 0
         level: top, overlay while panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift)
         open: true
-        rate: 90, 60 while screen_on and not session_locked and music_frame_on and music_on, 60 while screen_on and not session_locked and (input.idle <= 3 or (cp_np > 0.01 and cp_np < 0.99) or (ct_np > 0.01 and ct_np < 0.99) or (la_p > 0.01 and la_p < 0.99) or (ntc_p > 0.01 and ntc_p < 0.99) or (td_np > 0.01 and td_np < 0.99)) and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 20 while screen_on and not session_locked and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 15 while screen_on and not session_locked and quiet, 1 while not screen_on or session_locked
+        rate: 90, 60 while screen_on and not session_locked and music_frame_on and music_on, 60 while screen_on and not session_locked and (input.idle <= 3 or (cp_np > 0.01 and cp_np < 0.99) or (ct_np > 0.01 and ct_np < 0.99) or (la_p > 0.01 and la_p < 0.99) or (ntc_p > 0.01 and ntc_p < 0.99) or (td_np > 0.01 and td_np < 0.99)) and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 30 while screen_on and not session_locked and quiet and edge_wave_on and not motion.reduced and input.idle <= 15, 20 while screen_on and not session_locked and (panel_open or center_open or launch_open or nt_center or todo_open or (nt_has and not nt_drift) or nt_np > 0.01 or td_np > 0.01), 15 while screen_on and not session_locked and quiet, 1 while not screen_on or session_locked
         keyboard: exclusive while launch_open or center_open or panel_open or nt_center or todo_open
 
         let nf.w = notch_frame.width
@@ -199,14 +205,20 @@ part NotchFrame {
         let nf.la_eh = nf.la_h * (1 - nf.la_bell * 0.04 * nf.motion_k - 0.002 * nf.la_wob) + max(0, clamp(la_sag, 0, 30)) * nf.motion_k
         let nf.td_ew = nf.td_w * (1 + nf.td_bell * 0.08 * nf.motion_k - 0.07 * nf.td_bell + 0.005 * nf.td_wob)
         let nf.td_eh = nf.td_h * (1 - nf.td_bell * 0.04 * nf.motion_k - 0.002 * nf.td_wob) + max(0, clamp(td_sag, 0, 30)) * nf.motion_k
-        //  The wave bends the frame and the open drawer's rim.  It sleeps
-        //  outside music, reduced-motion mode, and the short opening window.
+        //  The wave bends the existing glass frame (ambient when idle & no
+        //  music, plus drawer rim during music or the short opening window).
         let nf.wave_panel_on = if(nf.cp_p > 0.01, 1, if(nf.ct_p > 0.01, 1, if(nf.launch_p > 0.01, 1, if(nf.td_p > 0.01, 1, 0))))
         let nf.wave_pw = if(nf.cp_p > 0.01, nf.cp_ew, if(nf.ct_p > 0.01, nf.ct_ew, if(nf.launch_p > 0.01, nf.la_ew, if(nf.td_p > 0.01, nf.td_ew, 0))))
         let nf.wave_ph = if(nf.cp_p > 0.01, nf.cp_eh, if(nf.ct_p > 0.01, nf.ct_eh, if(nf.launch_p > 0.01, nf.la_eh, if(nf.td_p > 0.01, nf.td_eh, 0))))
         let nf.wave_cy = nf.wave_ph / 2
         let nf.wave_bass = clamp(bands.0 * 1.8, 0, 1)
-        let nf.wave_on = nf.vis and not motion.reduced and frame_wave_on and nf.wave_k > 0.001 and nf.wave_panel_on > 0.5 and (nf.music or (nf.cp_p > 0.01 and nf.cp_p < 0.995) or (nf.ct_p > 0.01 and nf.ct_p < 0.995) or (nf.launch_p > 0.01 and nf.launch_p < 0.995) or (nf.td_p > 0.01 and nf.td_p < 0.995) or abs(nf.cp_wob) > 1 or abs(nf.ct_wob) > 1 or abs(nf.la_wob) > 1 or abs(nf.td_wob) > 1)
+        let nf.wave_drawer_on = nf.vis and not motion.reduced and frame_wave_on and nf.wave_k > 0.001 and nf.wave_panel_on > 0.5 and (nf.music or (nf.cp_p > 0.01 and nf.cp_p < 0.995) or (nf.ct_p > 0.01 and nf.ct_p < 0.995) or (nf.launch_p > 0.01 and nf.launch_p < 0.995) or (nf.td_p > 0.01 and nf.td_p < 0.995) or abs(nf.cp_wob) > 1 or abs(nf.ct_wob) > 1 or abs(nf.la_wob) > 1 or abs(nf.td_wob) > 1)
+        let nf.wave_idle_on = nf.vis and not motion.reduced and nf_edge_fade > 0.005
+        let nf.wave_on = nf.wave_drawer_on or nf.wave_idle_on
+        let nf.wave_rim_on = if(nf.wave_drawer_on, 1, 0)
+        let nf.wave_amp = max(if(nf.wave_idle_on, clamp(edge_wave_height, 2, 28) * nf_edge_fade, 0), if(nf.wave_drawer_on, 5.0 * nf.wave_k, 0))
+        let nf.wave_w_arg = if(nf.wave_drawer_on, nf.wave_pw, max(nf.clock_w, max(nf.wave_pw, if(nt_center or nf.ntc_p > 0.01, mix(nf.clock_w, 480, nf.ntc_p), 0))))
+        let nf.wave_clk = mod(nf_wave_t, 62.83185307)
         let nf.sm = music_frame_sens
         let nf.hm = music_frame_hgt
         let nf.bon = if(nf.music, 1, 0)
@@ -454,9 +466,12 @@ part NotchFrame {
         let nf.vh.23 = if(nf.nuse > 24, (nf.h.46 + nf.h.47) * 0.5, nf.h.23)
 
         group {
-            //  Matches frame_wave.wgsl (s.a: bass, panel, cx, cy; s.b: pw, ph, strength, speed).
-            //  `while nf.wave_on` avoids an idle 2K offscreen pass and lets the scene sleep.
-            shader: frame_wave, nf.wave_bass, nf.wave_panel_on, nf.cx, nf.wave_cy, nf.wave_pw, nf.wave_ph, nf.wave_k, nf.wave_speed while nf.wave_on
+            //  Matches frame_wave.wgsl:
+            //    s.a: bass, panel_rim, clock (mod 20*pi), panel_cy
+            //    s.b: cut_or_panel_w, panel_h, edge_amp (px), rim_strength
+            //  `while nf.wave_on` lets the scene sleep when idle wave is off,
+            //  during normal music playback without a drawer, or when locked/DPMS-off.
+            shader: frame_wave, nf.wave_bass, nf.wave_rim_on, nf.wave_clk, nf.wave_cy, nf.wave_w_arg, nf.wave_ph, nf.wave_amp, nf.wave_k while nf.wave_on
             include "frame_body_quiet.plm" while not nf.music and not glass_frost_auto
             include "frame_body_quiet_auto.plm" while not nf.music and glass_frost_auto
             include "frame_body_music.plm" while nf.music and not nf.drawer_waves_on and not glass_frost_auto
