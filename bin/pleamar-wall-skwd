@@ -7,6 +7,7 @@ between them, so the shell does not need skwd's GUI or its Rust client.
 
   pleamar-wall-skwd apply PATH [--shader NAME] [--duration MS] [--output NAME]
   pleamar-wall-skwd current [--output NAME]
+  pleamar-wall-skwd state [--output NAME]
 
 `current` prints the path of the static wallpaper shown on an output.  It exits
 non-zero when the daemon is not running or the current item is not a file, so
@@ -92,20 +93,38 @@ def pick_output(items, wanted):
     return items[0] if items else None
 
 
-def current(wanted):
+def state(wanted):
     items = outputs()
     if wanted and wanted != "*":
         item = pick_output(items, wanted)
         if not item:
-            raise RuntimeError("skwd-walld reports no output named %s" % wanted)
-        candidates = [item]
+            return ("no-output", "")
+        candidates = [item] if item.get("connected", True) else []
     else:
         candidates = [item for item in items if item.get("connected", True)]
+    if not candidates:
+        return ("no-output", "")
+    has_non_static = False
     for item in candidates:
+        kind = (item.get("type") or "").strip().lower()
+        if kind and kind != "static":
+            has_non_static = True
+            continue
         for key in ("path", "current"):
             candidate = item.get(key) or ""
             if candidate and os.path.isfile(candidate):
-                return candidate
+                return ("static", candidate)
+    if has_non_static:
+        return ("non-static", "")
+    return ("missing", "")
+
+
+def current(wanted):
+    kind, path = state(wanted)
+    if kind == "static" and path:
+        return path
+    if kind == "no-output" and wanted and wanted != "*":
+        raise RuntimeError("skwd-walld reports no output named %s" % wanted)
     raise RuntimeError("the current skwd wallpaper is not a local image")
 
 
@@ -140,7 +159,8 @@ def apply(path, shader, duration, wanted):
 
 def usage():
     print("usage: pleamar-wall-skwd apply PATH [--shader NAME] [--duration MS] [--output NAME]\n"
-          "       pleamar-wall-skwd current [--output NAME]", file=sys.stderr)
+          "       pleamar-wall-skwd current [--output NAME]\n"
+          "       pleamar-wall-skwd state [--output NAME]", file=sys.stderr)
     return 2
 
 
@@ -181,6 +201,11 @@ def main(argv):
             if positional:
                 return usage()
             print(current(output))
+        elif command == "state":
+            if positional:
+                return usage()
+            kind, path = state(output)
+            print("%s\t%s" % (kind, path) if path else kind)
         else:
             return usage()
     except RuntimeError as exc:

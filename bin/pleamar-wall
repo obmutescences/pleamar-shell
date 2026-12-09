@@ -12,7 +12,7 @@
 #
 #   pleamar-wall <image>
 #   pleamar-wall current
-#   pleamar-wall ensure
+#   pleamar-wall ensure [fallback-image]
 #   pleamar-wall backend
 #   pleamar-wall stop-swaybg
 set -euo pipefail
@@ -54,28 +54,47 @@ stop_swaybg() {
     pkill -KILL -f -- "$swaybg" >/dev/null 2>&1 || true
 }
 
-#  A monitor power cycle can make skwd-walld's static renderer exit while the
-#  daemon keeps running and its last path in wall.outputs.  That leaves the
-#  desktop without a background after unlocking.  `ensure` checks for a live
-#  renderer and repeats the current static apply only when it is gone.
-skwd_still_alive() {
-    local pid state
+swaybg_alive() {
+    local swaybg="$1" pid state
+    [[ -n "$swaybg" ]] || return 1
     while read -r pid; do
-        [[ -n "$pid" ]] || continue
+        [[ -n "$pid" && "$pid" != "$$" ]] || continue
         state="$(ps -o stat= -p "$pid" 2>/dev/null || true)"
-        [[ "$state" == Z* ]] && continue
+        [[ -z "$state" || "$state" == Z* || "$state" == X* ]] && continue
         return 0
-    done < <(pgrep -f -- 'skwd-wall-still' 2>/dev/null || true)
+    done < <(pgrep -f -- "$swaybg" 2>/dev/null || true)
     return 1
 }
 
-repair_skwd() {
-    local current
-    [[ -S "$sock" && -x "$skwd_helper" ]] || return 1
-    current="$("$skwd_helper" current 2>/dev/null)" || return 1
-    [[ -f "$current" ]] || return 1
-    "$skwd_helper" apply "$current" >/dev/null 2>&1 || return 1
+start_swaybg() {
+    local swaybg="$1" img="$2"
+    mkdir -p "$runtime"
+    #  Stop the old one and wait for it to go: starting the new swaybg while the
+    #  old is still alive was leaving two full-screen layers (and twice the cost).
     stop_swaybg
+    printf '%s' "$img" >"$marker"
+    setsid -f "$swaybg" -i "$img" -m fill >/tmp/pleamar-swaybg.log 2>&1
+    for _ in $(seq 1 40); do
+        swaybg_alive "$swaybg" && return 0
+        sleep 0.05
+    done
+    rm -f "$marker"
+    return 1
+}
+
+#  A monitor power cycle can make skwd-walld's static renderer exit while the
+#  daemon keeps running and its last path in wall.outputs (or drop the record
+#  entirely if the file was renamed/deleted).  `ensure` checks for a live
+#  renderer and re-applies the active image or fallback when it is gone.
+skwd_renderer_alive() {
+    local pid state
+    while read -r pid; do
+        [[ -n "$pid" && "$pid" != "$$" ]] || continue
+        state="$(ps -o stat= -p "$pid" 2>/dev/null || true)"
+        [[ -z "$state" || "$state" == Z* || "$state" == X* ]] && continue
+        return 0
+    done < <(pgrep -f -- '(^|/)(skwd-wall-still|skwd-wall-vk|skwd-paper-v2)([[:space:]]|$)' 2>/dev/null || true)
+    return 1
 }
 
 requested="${PLEAMAR_WALL_BACKEND:-auto}"
@@ -98,16 +117,83 @@ if [[ "$command" == "backend" ]]; then
 fi
 
 if [[ "$command" == "ensure" ]]; then
+    fallback="${2:-}"
     if [[ "$backend" == "skwd" ]]; then
-        skwd_still_alive || repair_skwd || true
-        exec "$skwd_helper" current
+        [[ -S "$sock" && -x "$skwd_helper" ]] || exit 3
+        out_args=()
+        [[ -n "${PLEAMAR_WALL_OUTPUT:-}" ]] && out_args=(--output "$PLEAMAR_WALL_OUTPUT")
+        status_line="$("$skwd_helper" state "${out_args[@]}" 2>/dev/null)" || exit 3
+        kind="${status_line%%$'\t'*}"
+        current=""
+        [[ "$status_line" == *$'\t'* ]] && current="${status_line#*$'\t'}"
+        case "$kind" in
+            non-static)
+                #  Video / Wallpaper Engine is active; leave skwd in charge.
+                exit 10
+                ;;
+            no-output)
+                #  Output temporarily unavailable (DPMS / hotplug transition).
+                exit 12
+                ;;
+            static)
+                if ! skwd_renderer_alive; then
+                    if "$skwd_helper" apply "$current" "${out_args[@]}" >/dev/null 2>&1; then
+                        stop_swaybg
+                        printf '%s\n' "$current"
+                        exit 0
+                    fi
+                    if [[ -n "$fallback" && "$fallback" != "$current" && -f "$fallback" ]]; then
+                        "$skwd_helper" apply "$fallback" "${out_args[@]}" >/dev/null 2>&1 || exit 1
+                        stop_swaybg
+                        printf '%s\n' "$fallback"
+                        exit 0
+                    fi
+                    exit 1
+                fi
+                printf '%s\n' "$current"
+                exit 0
+                ;;
+            missing)
+                #  Connected output has no valid static image (e.g. previous
+                #  wallpaper vanished before monitor hotplug).
+                if [[ -n "$fallback" && -f "$fallback" ]]; then
+                    "$skwd_helper" apply "$fallback" "${out_args[@]}" >/dev/null 2>&1 || exit 1
+                    stop_swaybg
+                    printf '%s\n' "$fallback"
+                    exit 0
+                fi
+                exit 11
+                ;;
+        esac
+        exit 1
     fi
-    command=current
+
+    #  swaybg backend: revive the background daemon if it exited during sleep/hotplug.
+    swaybg="$(find_swaybg)"
+    current=""
+    if [[ -s "$marker" ]]; then
+        current="$(cat "$marker")"
+        [[ -f "$current" ]] || current=""
+    fi
+    if [[ -z "$current" && -n "$fallback" && -f "$fallback" ]]; then
+        current="$fallback"
+    fi
+    if [[ -z "$current" ]]; then
+        exit 11
+    fi
+    [[ -n "$swaybg" && -x "$swaybg" ]] || exit 3
+    if ! swaybg_alive "$swaybg"; then
+        start_swaybg "$swaybg" "$current" || exit 4
+    fi
+    printf '%s\n' "$current"
+    exit 0
 fi
 
 if [[ "$command" == "current" ]]; then
     if [[ "$backend" == "skwd" ]]; then
-        exec "$skwd_helper" current
+        out_args=()
+        [[ -n "${PLEAMAR_WALL_OUTPUT:-}" ]] && out_args=(--output "$PLEAMAR_WALL_OUTPUT")
+        exec "$skwd_helper" current "${out_args[@]}"
     fi
     if [[ -s "$marker" ]]; then
         current="$(cat "$marker")"
@@ -127,7 +213,7 @@ fi
 
 path="$command"
 [[ -n "$path" && -f "$path" ]] || {
-    echo "usage: $0 <image> | current | ensure | backend" >&2
+    echo "usage: $0 <image> | current | ensure [fallback] | backend | stop-swaybg" >&2
     exit 2
 }
 mkdir -p "$runtime"
@@ -164,20 +250,8 @@ swaybg="$(find_swaybg)"
 
 #  The same picture already up: leave the daemon alone.  This is what a
 #  scene reload (or a second shell) does, so the wallpaper does not blink.
-if pgrep -f -- "$swaybg" >/dev/null 2>&1 && [[ "$(cat "$marker" 2>/dev/null || true)" == "$path" ]]; then
+if swaybg_alive "$swaybg" && [[ "$(cat "$marker" 2>/dev/null || true)" == "$path" ]]; then
     exit 0
 fi
 
-#  Stop the old one and wait for it to go: starting the new swaybg while the
-#  old is still alive was leaving two full-screen layers (and twice the cost).
-stop_swaybg
-printf '%s' "$path" >"$marker"
-setsid -f "$swaybg" -i "$path" -m fill >/tmp/pleamar-swaybg.log 2>&1
-for _ in $(seq 1 40); do
-    pgrep -f -- "$swaybg" >/dev/null 2>&1 && break
-    sleep 0.05
-done
-if ! pgrep -f -- "$swaybg" >/dev/null 2>&1; then
-    rm -f "$marker"
-    exit 4
-fi
+start_swaybg "$swaybg" "$path" || exit 4

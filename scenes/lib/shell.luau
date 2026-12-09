@@ -842,10 +842,10 @@ function M.start(layout)
     local wall_files = {}
     local wall_thumbs = {}
     local wall_token, thumb_token, color_token = 0, 0, 0
-    local wall_sync_running, wall_sync_hold_until = false, 0
+    local wall_sync_running, wall_sync_hold_until, wall_recover_next_at = false, 0, 0
     local show_wall_page, refresh_wallpapers, set_wallpaper, recolor
     local reset_wall_countdown, update_wall_next, start_wallpaper
-    local adopt_wallpaper, sync_wallpaper
+    local adopt_wallpaper, sync_wallpaper, recover_wallpapers
 
     local THUMB_SCRIPT = table.concat({
         'cache="$HOME/.cache/pleamar-shell/wallpapers"',
@@ -925,6 +925,13 @@ function M.start(layout)
         end)
     end
 
+    recover_wallpapers = function()
+        local now = os.time()
+        if now < wall_recover_next_at then return end
+        wall_recover_next_at = now + 30
+        refresh_wallpapers()
+    end
+
     start_wallpaper = function(path)
         if shell_root == "" then
             log("started without PLEAMAR_SHELL_ROOT; external wallpaper is unavailable")
@@ -941,6 +948,10 @@ function M.start(layout)
             if tostring(text.wallpaper or "") ~= path then return end
             if code ~= 0 then
                 log("wallpaper backend could not start; wallpaper unchanged")
+                --  Exit 2 means `path` no longer exists on disk (e.g. the
+                --  folder was reorganized while the shell stayed up).  Rescan
+                --  so desktop, auto-rotation and lockscreen recover cleanly.
+                if code == 2 then recover_wallpapers() end
                 return
             end
             --  Do not recolour the shell for a picture the backend rejected:
@@ -989,10 +1000,20 @@ function M.start(layout)
         if os.time() < wall_sync_hold_until then return end
         wall_sync_running = true
         local helper = shell_root .. "/bin/pleamar-wall"
-        --  `ensure` also revives skwd's static renderer when a monitor
-        --  power cycle left the daemon alive with no background layer.
-        run("sh", { "-c", shq(helper) .. " ensure 2>/dev/null" }, function(out, code)
-            if code ~= 0 then wall_sync_running = false; return end
+        local cur = tostring(text.wallpaper or "")
+        local cmd = shq(helper) .. " ensure"
+        if cur ~= "" then cmd = cmd .. " " .. shq(cur) end
+        cmd = cmd .. " 2>/dev/null"
+        --  `ensure` also revives skwd's static renderer (or swaybg) when a
+        --  monitor power cycle left no background layer.
+        run("sh", { "-c", cmd }, function(out, code)
+            if code ~= 0 then
+                wall_sync_running = false
+                --  Exit 11: backend has a connected output but no live static
+                --  wallpaper and neither its record nor `cur` exists on disk.
+                if code == 11 then recover_wallpapers() end
+                return
+            end
             local path = tostring(out or ""):gsub("%s+$", "")
             if path == "" or path == tostring(text.wallpaper or "") then
                 wall_sync_running = false
@@ -2369,7 +2390,9 @@ function M.start(layout)
         recompute_quiet()
         if active and not last_screen_active then
             center.on_wake()
+            wall_recover_next_at = 0
             after(400, sync_wallpaper)
+            after(1800, sync_wallpaper)
         end
         last_screen_active = active
     end
