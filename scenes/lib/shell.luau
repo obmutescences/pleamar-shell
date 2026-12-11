@@ -863,10 +863,17 @@ function M.start(layout)
         'cache="$HOME/.cache/pleamar-shell/wallpapers"',
         'mkdir -p "$cache" || exit 1',
         'for f in "$@"; do',
-        '  h=$(printf %s "$f" | md5sum | cut -c1-16)',
+        '  [ -f "$f" ] || continue',
+        '  st=$(stat -Lc "%s:%Y:%Z:%i" -- "$f" 2>/dev/null || true)',
+        '  h=$(printf "%s|%s" "$f" "$st" | md5sum | cut -c1-16)',
         '  out="$cache/$h.jpg"',
         '  if [ ! -s "$out" ]; then',
-        '    magick "$f[0]" -auto-orient -thumbnail 352x198^ -gravity center -extent 352x198 -quality 86 "$out" >/dev/null 2>&1 || true',
+        '    tmp="$cache/.tmp.$$.$h.jpg"',
+        '    if magick "$f[0]" -auto-orient -thumbnail 352x198^ -gravity center -extent 352x198 -quality 86 "$tmp" >/dev/null 2>&1; then',
+        '      mv -f "$tmp" "$out" >/dev/null 2>&1 || rm -f "$tmp"',
+        '    else',
+        '      rm -f "$tmp"',
+        '    fi',
         '  fi',
         '  [ -s "$out" ] && printf "%s\\t%s\\n" "$out" "$f"',
         'done',
@@ -941,7 +948,7 @@ function M.start(layout)
         local now = os.time()
         if now < wall_recover_next_at then return end
         wall_recover_next_at = now + 30
-        refresh_wallpapers()
+        refresh_wallpapers(true)
     end
 
     start_wallpaper = function(path)
@@ -1043,16 +1050,64 @@ function M.start(layout)
     after(1000, sync_wallpaper)
     every(5000, sync_wallpaper)
 
-    refresh_wallpapers = function()
+    refresh_wallpapers = function(prune)
         wall_token = wall_token + 1
         local token = wall_token
         local dir_arg = tostring(cfg.wallpaper_dir or "")
-        local script = table.concat({
+        local lines = {
             'dir=' .. shq(dir_arg),
             '[ -n "$dir" ] || dir="$HOME/Pictures/Wallpapers"',
+            'dir="${dir%/}"',
+            '[ -n "$dir" ] || dir="/"',
             'printf "__DIR__\\t%s\\n" "$dir"',
             'find "$dir" -maxdepth 1 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" -o -iname "*.gif" -o -iname "*.avif" \\) -print | sort',
-        }, "\n")
+        }
+        if prune then
+            local prune_lines = {
+                'cache="$HOME/.cache/pleamar-shell/wallpapers"',
+                'if [ -d "$dir" ] && [ -d "$cache" ] && command -v python3 >/dev/null 2>&1; then',
+                '  python3 - "$dir" "$cache" <<"__PY__"',
+                'import hashlib, os, sys, time',
+                'wdir, cdir = sys.argv[1], sys.argv[2]',
+                'if not os.path.isdir(wdir):',
+                '    sys.exit(0)',
+                'exts = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"}',
+                'keep = set()',
+                'for name in os.listdir(wdir):',
+                '    if os.path.splitext(name)[1].lower() not in exts:',
+                '        continue',
+                '    p = os.path.join(wdir, name)',
+                '    if not os.path.isfile(p):',
+                '        continue',
+                '    try:',
+                '        st = os.stat(p)',
+                '    except OSError:',
+                '        continue',
+                '    key = f"{p}|{st.st_size}:{st.st_mtime_ns // 1000000000}:{st.st_ctime_ns // 1000000000}:{st.st_ino}"',
+                '    keep.add(hashlib.md5(key.encode()).hexdigest()[:16] + ".jpg")',
+                'now = time.time()',
+                'for name in os.listdir(cdir):',
+                '    cp = os.path.join(cdir, name)',
+                '    if not os.path.isfile(cp):',
+                '        continue',
+                '    if name.startswith(".tmp."):',
+                '        try:',
+                '            if now - os.path.getmtime(cp) > 120:',
+                '                os.unlink(cp)',
+                '        except OSError:',
+                '            pass',
+                '        continue',
+                '    if name.endswith(".jpg") and name not in keep:',
+                '        try:',
+                '            os.unlink(cp)',
+                '        except OSError:',
+                '            pass',
+                '__PY__',
+                'fi',
+            }
+            for _, l in ipairs(prune_lines) do lines[#lines + 1] = l end
+        end
+        local script = table.concat(lines, "\n")
         run("sh", { "-c", script }, function(out, code)
             if token ~= wall_token then return end
             if code ~= 0 or not out then
@@ -1069,6 +1124,7 @@ function M.start(layout)
                     files[#files + 1] = line
                 end
             end
+            wall_thumbs = {}
             wall_files = files
             text.wallpaper_dir = dir
             fact.wp_pages = math.max(1, math.ceil(#files / 9))
@@ -2663,7 +2719,7 @@ function M.start(layout)
         save()
         if cfg.snd_on then play_panel_sound() end
     end)
-    on("wall_refresh", function() refresh_wallpapers() end)
+    on("wall_refresh", function() refresh_wallpapers(true) end)
     on("fact:wall_auto", function()
         cfg.wallpaper_auto = truthy(fact.wall_auto)
         if cfg.wallpaper_auto then reset_wall_countdown()
