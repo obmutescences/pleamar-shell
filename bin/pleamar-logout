@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# End the current Wayland session cleanly so the display manager (SDDM) returns
+# to its greeter instead of crashing on a forced `loginctl terminate-session`.
+#
+# Exit codes:
+#   0  Compositor-native quit succeeded, or shutdown is already in progress.
+#   2  No niri session detected; caller may fall back to logind `session.logout`.
+#   1  Niri session detected, but compositor quit failed; caller must NOT call
+#      `session.logout` (which sends SIGTERM to sddm-helper and niri-session).
+set -uo pipefail
+
+run_timed() {
+    local secs="$1"
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$secs" "$@"
+    else
+        "$@"
+    fi
+}
+
+probe_niri() {
+    NIRI_SOCKET="$1" run_timed 2 niri msg version >/dev/null 2>&1
+}
+
+quit_niri_socket() {
+    local sock="$1"
+    if NIRI_SOCKET="$sock" run_timed 10 niri msg action quit --skip-confirmation >/dev/null 2>&1; then
+        return 0
+    fi
+    #  niri's Action::Quit stops its calloop event loop immediately, unlinking
+    #  the IPC socket and closing client streams before the async handler writes
+    #  `{"Ok":"Handled"}`.  `niri msg action quit` therefore typically exits 1
+    #  with EOF even though niri accepted the quit and is shutting down cleanly.
+    #  Confirm shutdown by checking that the socket is gone or no longer answers.
+    [[ ! -S "$sock" ]] && return 0
+    ! probe_niri "$sock" && return 0
+    return 1
+}
+
+runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+found_niri=0
+
+if command -v niri >/dev/null 2>&1; then
+    shopt -s nullglob
+    candidates=()
+    if [[ -n "${NIRI_SOCKET:-}" ]]; then
+        candidates+=("$NIRI_SOCKET")
+    fi
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+        wl_name="${WAYLAND_DISPLAY##*/}"
+        candidates+=("$runtime"/niri."$wl_name".*.sock)
+    fi
+    candidates+=("$runtime"/niri.*.sock)
+
+    declare -A seen=()
+    for s in "${candidates[@]}"; do
+        [[ -n "$s" && -S "$s" ]] || continue
+        [[ -n "${seen[$s]:-}" ]] && continue
+        seen[$s]=1
+        if probe_niri "$s"; then
+            found_niri=1
+            if quit_niri_socket "$s"; then
+                exit 0
+            fi
+        fi
+    done
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+    state="$(systemctl --user show -p ActiveState --value niri.service 2>/dev/null || true)"
+    case "$state" in
+        active|activating|reloading)
+            if systemctl --user stop --no-block niri.service >/dev/null 2>&1; then
+                exit 0
+            fi
+            exit 1
+            ;;
+        deactivating)
+            #  niri.service is already stopping cleanly; do not interrupt it.
+            exit 0
+            ;;
+    esac
+fi
+
+if (( found_niri )); then
+    exit 1
+fi
+
+#  If the Wayland socket itself is already gone, the compositor is already
+#  exiting; do not race shutdown with `loginctl terminate-session`.
+if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+    case "$WAYLAND_DISPLAY" in
+        /*) wl_sock="$WAYLAND_DISPLAY" ;;
+        *)  wl_sock="$runtime/$WAYLAND_DISPLAY" ;;
+    esac
+    [[ ! -S "$wl_sock" ]] && exit 0
+fi
+
+exit 2

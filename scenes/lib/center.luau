@@ -1046,22 +1046,32 @@ function M.start(root_getter)
     on("center_power_cancel", function()
         fact.center_power_confirm = -1
     end)
+    local logout_busy = false
     local function exec_power_action(v)
         close()
         if v == 0 then
+            if logout_busy then return end
+            logout_busy = true
             --  Prefer compositor-native quit on niri so niri.service exits
             --  cleanly, niri-session runs niri-shutdown.target, and SDDM
-            --  returns to the greeter.  Calling session.logout first uses
-            --  `loginctl terminate-session`, which kills session-*.scope and
-            --  revokes DRM while leaving user-level niri.service frozen.
-            local quit_cmd = 'niri msg action quit --skip-confirmation 2>/dev/null && exit 0; '
-                .. 'for s in "/run/user/$(id -u)"/niri."${WAYLAND_DISPLAY:-*}".*.sock "/run/user/$(id -u)"/niri.*.sock; do '
-                .. '[ -S "$s" ] && NIRI_SOCKET="$s" niri msg action quit --skip-confirmation 2>/dev/null && exit 0; '
-                .. 'done; exit 1'
-            run("sh", { "-c", quit_cmd }, function(_, code)
-                if code ~= 0 then
+            --  returns to the greeter.  `niri msg action quit` usually exits 1
+            --  with EOF because niri drops its IPC server before flushing the
+            --  reply; falling back to `session.logout` (`loginctl
+            --  terminate-session`) on that exit code sends SIGTERM to
+            --  sddm-helper and niri-session and leaves a black screen.
+            --  pleamar-logout only exits 2 when no niri session is present.
+            local root = root_of and root_of() or ""
+            local path = root ~= "" and (root .. "/bin/pleamar-logout") or "pleamar-logout"
+            run("sh", { "-c", "exec " .. shq(path) }, function(_, code)
+                if code == 2 then
                     local ok = pcall(sys.call, "session.logout")
-                    if not ok then log("power action failed: logout") end
+                    if not ok then
+                        logout_busy = false
+                        log("power action failed: logout")
+                    end
+                elseif code ~= 0 then
+                    logout_busy = false
+                    log("power action failed: pleamar-logout (exit " .. tostring(code) .. ")")
                 end
             end)
             return
