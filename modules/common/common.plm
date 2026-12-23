@@ -317,7 +317,7 @@ part Common {
 
     fact settings_page: number = 1
     fact slider_fill: number = 0          // 0 Pencil · 1 Marker · 2 Gradient · 3 Plain · 4 Dots
-    fact glass_preset_i: number = 0       // 0..4 preset index, -1 custom
+    fact glass_preset_i: number = 0       // 0..5 preset index, -1 custom
     event wall_random ->
     text lb_pw = ""
     fact lb_ok = false
@@ -335,7 +335,7 @@ part Common {
     fact edge_wave_on = true
     fact edge_wave_height: number = 10
     fact edge_wave_speed: number = 100
-    //  0 Liquid · 1 Clear · 2 Smoked · 3 Milky · 4 Mirror
+    //  0 Liquid · 1 Clear · 2 Smoked · 3 Milky · 4 Mirror · 5 Crystal
     event glass_preset ->
     fact glass_tint: number = 58
     fact glass_frost: number = 100

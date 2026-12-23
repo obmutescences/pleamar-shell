@@ -177,7 +177,7 @@ part NotchFrame {
         let nf.todo_h = notch_clock_h + 680
         //  Drawer geometry: the drop is a spring; halfway it narrows into a
         //  bell and opens its corners, and on landing sag/wobble settle it.
-        let nf.cp_w = mix(nf.clock_w, 860, nf.cp_p)
+        let nf.cp_w = mix(nf.clock_w, 1120, nf.cp_p)
         let nf.cp_h = nf.settings_h * nf.cp_p
         let nf.ct_w = mix(nf.clock_w, 1120, nf.ct_p)
         let nf.ct_h = nf.center_h * nf.ct_p
@@ -768,7 +768,7 @@ part NotchFrame {
 
         group {
             show: panel_open or cp_np > 0.01
-            NotchDrawerContent(cp_np, 860, nf.settings_h, 5) {
+            NotchDrawerContent(cp_np, 1120, nf.settings_h, 5) {
                 include "../settings/panel.plm" while panel_open or cp_np > 0.01
             }
             hints cp_hints { keys: "asdfghjklqweruiop"; wait: 900ms; max: 40 }

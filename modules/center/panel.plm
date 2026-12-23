@@ -409,7 +409,7 @@ part CenterPanel {
             box { from: 10, 12; size: 28, 28; corner: 8; stroke: 0.8; color: #ffffff; opacity: 18%; show: not r.has_icon }
             image r.icon { at: 12, 13; size: 24, 24; fit: contain; show: r.has_icon }
             text r.name { at: 48, cy; anchor: left center; size: 12; weight: 600; color: if(chosen, ct.primary, ink); width: 174; lines: 1; family: "Space Grotesk" }
-            text r.sub { at: 48, 32; anchor: left center; size: 9.5; color: faint; width: 174; lines: 1; show: r.has_sub; family: "Space Grotesk" }
+            text r.sub { at: 48, 32; anchor: left center; size: 10; color: faint; width: 174; lines: 1; show: r.has_sub; family: "Space Grotesk" }
             text "›" { at: 244, 25; anchor: center; size: 17; weight: 700; color: if(chosen, ct.primary, ct.secondary); opacity: if(chosen, 92%, 48%); family: "Space Grotesk" }
             zone box tray_hit { from: 0, 2; size: 268, 46; corner: 12; cursor: pointer; label: r.name }
             on press tray_hit while not chosen { emit ui_sound; emit menu(r.index) }
@@ -445,6 +445,35 @@ part CenterPanel {
             text r.label { at: if(r.checked, 26, 10), 16; anchor: left center; size: 11.5; color: if(r.enabled, ink, faint); opacity: if(r.enabled, 96%, 45%); width: 224; lines: 1; show: not r.separator; family: "Space Grotesk" }
             zone box hit { from: 0, 1; size: 264, 30; corner: 8; cursor: pointer; active: not r.separator and r.enabled; label: r.label }
             on press hit { emit ui_sound; emit click_ev(r.index) }
+        }
+    }
+
+    component CtProcRow(r: record) {
+        group {
+            size: 1004, 26
+            box { from: 0, 0; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
+            text r.name { at: 12, 11; anchor: left center; size: 12; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
+            box { from: 286, 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
+            box { from: 286, 8.5; size: 244 * clamp(r.cpu, 0, 1), 5; corner: 2.5; color: mix(ct.primary, alert, clamp((r.cpu - 0.75) / 0.25, 0, 1)); opacity: 84% }
+            text r.cpu_txt { at: 594, 11; anchor: right center; size: 10.5; weight: 700; color: ink; family: "Space Grotesk" }
+            box { from: 618, 8.5; size: 212, 5; corner: 2.5; color: ink; opacity: 8% }
+            box { from: 618, 8.5; size: 212 * clamp(r.mem, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 64% }
+            text r.mem_txt { at: 898, 11; anchor: right center; size: 10.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text r.mem_mb { at: 996, 11; anchor: right center; size: 10.5; color: faint; family: "Space Grotesk" }
+        }
+    }
+
+    component CtNetRow(r: record) {
+        group {
+            size: 1004, 26
+            box { from: 0, 0; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
+            text r.name { at: 12, 11; anchor: left center; size: 12; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
+            box { from: 286, 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
+            box { from: 286, 8.5; size: 244 * clamp(r.rx, 0, 1), 5; corner: 2.5; color: ct.primary; opacity: 84%; show: r.rx_active }
+            text r.rx_txt { at: 644, 11; anchor: right center; size: 10.5; weight: 700; color: if(r.rx_active, ct.primary, faint); family: "Space Grotesk" }
+            box { from: 666, 8.5; size: 222, 5; corner: 2.5; color: ink; opacity: 8% }
+            box { from: 666, 8.5; size: 222 * clamp(r.tx, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 74%; show: r.tx_active }
+            text r.tx_txt { at: 996, 11; anchor: right center; size: 10.5; weight: 700; color: if(r.tx_active, ct.secondary, faint); family: "Space Grotesk" }
         }
     }
 
@@ -503,6 +532,10 @@ part CenterPanel {
         zone box ct_close { from: 1058, 26; size: 36, 36; corner: 18; cursor: pointer; label: "Close centre panel" }
         on press ct_close { emit ui_sound; emit center_close }
 
+        //  Cluster separators: status · sound · time/actions
+        line { from: 528, 34; to: 528, 58; width: 1; color: ink; opacity: 14% }
+        line { from: 680, 34; to: 680, 58; width: 1; color: ink; opacity: 14% }
+
         //  Dual-edge stretching pure crystal-glass tab prism
         let tb_l = ct.tab_x + min(ct_tab_ld, ct_tab_tl) * ct.tab_w + 2
         let tb_r = ct.tab_x + (max(ct_tab_ld, ct_tab_tl) + 1) * ct.tab_w - 2
@@ -512,12 +545,12 @@ part CenterPanel {
 
         repeat t in 0..7 {
             text pick(t, "OVERVIEW", "SYSTEM", "TRAY", "MEDIA", "AUDIO", "CALENDAR", "ACTIONS") {
-                at: ct.tab_x + t * ct.tab_w + ct.tab_w / 2, 46; anchor: center; size: 10.5; weight: 700
+                at: ct.tab_x + t * ct.tab_w + ct.tab_w / 2, 46; anchor: center; size: 11.5; weight: 700
                 color: if(center_tab == t, ct.primary, faint); family: "Space Grotesk"
             }
             text number(t + 1, 0, "") {
-                at: ct.tab_x + t * ct.tab_w + ct.tab_w - 11, 30.5; anchor: right top; size: 8.5; weight: 700
-                color: if(center_tab == t, ct.primary, ct.secondary); opacity: if(center_tab == t, 95%, 52%); family: "Space Grotesk"
+                at: ct.tab_x + t * ct.tab_w + ct.tab_w - 11, 30.5; anchor: right top; size: 9; weight: 700
+                color: if(center_tab == t, ct.primary, ct.secondary); opacity: if(center_tab == t, 86%, 55% * ct_tab_hit.$t.hover); family: "Space Grotesk"
             }
             zone box ct_tab_hit.$t { from: ct.tab_x + t * ct.tab_w, 26; size: ct.tab_w, 38; corner: 19; cursor: pointer; role: tab; selected: center_tab == t; label: pick(t, "Overview", "System", "Tray", "Media", "Audio", "Calendar", "Actions") }
             on press ct_tab_hit.$t { ripple ct_tab_hit.$t; emit ui_sound; tray_menu_open = false; audio_pick_open = false; center_power_confirm = -1; center_tab = t; center_sys_scroll = 0 }
@@ -537,31 +570,40 @@ part CenterPanel {
         group {
             show: center_tab == 0
 
-            //  Top Row: 4 clickable Crystal Glass Water Tanks (refractive glass shell over animated wave)
+            //  Top Row: one unified Crystal Glass vital strip over four live water wells
             repeat q in 0..4 {
                 let qx = 36 + q * 262
                 let lv = clamp(pick(q, sys_cpu, sys_mem, sys_gpu, if(sys_mounts.count > 0, sys_mounts.0.pct, 0)), 0, 1)
                 let fluid = if(q == 1 or q == 3, ct.secondary, ct.primary)
                 shader ct_water {
-                    at: qx, 114; size: 248, 128; corner: 18
+                    at: qx, 114; size: 248, 128; corner: 14
                     show: screen_on and not session_locked
-                    values: lv, q * 0.85, ct_ov_stat.$q.hover, if(motion.reduced, 0, 1)
+                    values: lv, q * 0.85, 0, if(motion.reduced, 0, 1)
                     colors: if(q == 1 or q == 3, ct.secondary, ct.primary), mix(fluid, ct.primary, 0.35)
                     opacity: 60%
                 }
-                GlassLensShell(qx, 114, 248, 128, 18, ct_ov_stat.$q.hover)
-                text pick(q, "CPU", "MEMORY", "GPU", "DISK") { at: qx + 18, 134; anchor: left center; size: 9.5; weight: 700; color: faint; family: "Space Grotesk" }
-                text pick(q, "", "", "", sys_mounts.0.name) { at: qx + 230, 134; anchor: right center; size: 9.5; weight: 700; color: fluid; show: q == 3 and sys_mounts.count > 0; family: "Space Grotesk" }
-                text "System ›" { at: qx + 230, 134; anchor: right center; size: 9.5; weight: 700; color: fluid; opacity: ct_ov_stat.$q.hover; show: q < 3 or sys_mounts.count < 1; family: "Space Grotesk" }
+            }
+            GlassLensShell(36, 114, 1034, 128, 18)
+            repeat q in 0..3 {
+                let sx = 36 + q * 262 + 255
+                line { from: sx, 130; to: sx, 226; width: 1; color: #ffffff; opacity: 9% }
+            }
+            repeat q in 0..4 {
+                let qx = 36 + q * 262
+                let lv = clamp(pick(q, sys_cpu, sys_mem, sys_gpu, if(sys_mounts.count > 0, sys_mounts.0.pct, 0)), 0, 1)
+                let fluid = if(q == 1 or q == 3, ct.secondary, ct.primary)
+                text pick(q, "CPU", "MEMORY", "GPU", "DISK") { at: qx + 18, 134; anchor: left center; size: 10; weight: 700; color: faint; family: "Space Grotesk" }
+                text pick(q, "", "", "", sys_mounts.0.name) { at: qx + 230, 134; anchor: right center; size: 10; weight: 700; color: fluid; show: q == 3 and sys_mounts.count > 0; family: "Space Grotesk" }
+                text "System ›" { at: qx + 230, 134; anchor: right center; size: 10; weight: 700; color: fluid; opacity: ct_ov_stat.$q.hover; show: q < 3 or sys_mounts.count < 1; family: "Space Grotesk" }
                 text number(lv * 100, 0, "%") { at: qx + 18, 174; anchor: left center; size: 32; weight: 700; color: ink; family: "Space Grotesk" }
-                text pick(q, sys_cpu_meta, sys_mem_used, sys_gpu_temp, sys_mounts.0.info) { at: qx + 18, 222; anchor: left center; size: 10.5; color: faint; width: 212; lines: 1; family: "Space Grotesk" }
-                zone box ct_ov_stat.$q { from: qx, 114; size: 248, 128; corner: 18; cursor: pointer; label: pick(q, "Jump to CPU", "Jump to Memory", "Jump to GPU", "Jump to Disk") }
+                text pick(q, sys_cpu_meta, sys_mem_used, sys_gpu_temp, sys_mounts.0.info) { at: qx + 18, 222; anchor: left center; size: 11; color: faint; width: 212; lines: 1; family: "Space Grotesk" }
+                zone box ct_ov_stat.$q { from: qx, 114; size: 248, 128; corner: 14; cursor: pointer; label: pick(q, "Jump to CPU", "Jump to Memory", "Jump to GPU", "Jump to Disk") }
                 on press ct_ov_stat.$q { ripple ct_ov_stat.$q; emit ui_sound; center_sys_jump = q; center_tab = 1 }
             }
 
             //  Left-Mid: Now Playing Crystal Glass Card
             GlassCard(36, 258, 524, 240, 20)
-            text "NOW PLAYING" { at: 56, 280; anchor: left center; size: 9.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text "NOW PLAYING" { at: 56, 280; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             text med.player { at: 540, 280; anchor: right center; size: 10; color: faint; opacity: 80%; family: "Space Grotesk" }
 
             //  Spinning mini-vinyl at (114, 366), radius 48
@@ -619,7 +661,7 @@ part CenterPanel {
 
             //  Left-Bottom: Recent Alerts Crystal Glass Card
             GlassCard(36, 514, 524, 160, 20)
-            text "RECENT ALERTS" { at: 56, 534; anchor: left center; size: 9.5; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            text "RECENT ALERTS" { at: 56, 534; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
             GlassPrism(488, 522, 54, 22, 11, ct_ov_alerts.hover, 0)
             text "All ›" { at: 515, 533; anchor: center; size: 10.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             zone box ct_ov_alerts { from: 488, 522; size: 54, 22; corner: 11; cursor: pointer; label: "Open Notification Center" }
@@ -634,7 +676,7 @@ part CenterPanel {
                     box { from: 52, ay; size: 492, 34; corner: 10; stroke: 0.8; color: #ffffff; opacity: if(is_exp, 26%, 9% + 16% * ct_ov_al_row.$a.hover) }
                     box { from: 56, ay + 6; size: 2.5, 22; corner: 1.25; color: if(nt_history.$a.urgent, alert, if(mod(a, 2) == 0, ct.primary, ct.secondary)); opacity: 84% }
                     text nt_history.$a.app   { at: 68, ay + 11; anchor: left center; size: 9; weight: 700; color: ct.secondary; width: 140; lines: 1; family: "Space Grotesk" }
-                    text nt_history.$a.when  { at: 504, ay + 11; anchor: right center; size: 8.5; color: faint; opacity: 75%; family: "Space Grotesk" }
+                    text nt_history.$a.when  { at: 504, ay + 11; anchor: right center; size: 9; color: faint; opacity: 75%; family: "Space Grotesk" }
                     text nt_history.$a.title { at: 68, ay + 24; anchor: left center; size: 11; weight: 600; color: ink; width: 426; lines: 1; show: not is_exp; family: "Space Grotesk" }
                     text nt_history.$a.body  { at: 68, ay + 24; anchor: left center; size: 10.5; color: faint; width: 426; lines: 1; show: is_exp; family: "Space Grotesk" }
                     zone box ct_ov_al_row.$a { from: 52, ay; size: 458, 34; corner: 10; cursor: pointer; label: nt_history.$a.title }
@@ -652,16 +694,16 @@ part CenterPanel {
 
             //  Right-Top: Network Crystal Glass Card + Recessed Well
             GlassCard(576, 258, 508, 128, 20, ct_ov_net.hover)
-            text "NETWORK" { at: 596, 280; anchor: left center; size: 9.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-            text pick(sys_net_up, "OFFLINE", sys_iface) { at: 1064, 276; anchor: right center; size: 9.5; weight: 700; color: if(sys_net_up, faint, alert); family: "Space Grotesk" }
-            text sys_ip { at: 1064, 290; anchor: right center; size: 8.5; color: faint; opacity: 75%; width: 190; lines: 1; family: "Space Grotesk" }
+            text "NETWORK" { at: 596, 280; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text pick(sys_net_up, "OFFLINE", sys_iface) { at: 1064, 276; anchor: right center; size: 10; weight: 700; color: if(sys_net_up, faint, alert); family: "Space Grotesk" }
+            text sys_ip { at: 1064, 290; anchor: right center; size: 9; color: faint; opacity: 75%; width: 190; lines: 1; family: "Space Grotesk" }
 
-            text "DOWN" { at: 596, 308; anchor: left center; size: 8.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "DOWN" { at: 596, 308; anchor: left center; size: 9; weight: 700; color: faint; family: "Space Grotesk" }
             text sys_rx_txt   { at: 596, 328; anchor: left center; size: 17; weight: 700; color: ct.primary; width: 120; lines: 1; family: "Space Grotesk" }
-            text sys_rx_total { at: 596, 348; anchor: left center; size: 8.5; color: faint; width: 120; lines: 1; family: "Space Grotesk" }
-            text "UP"   { at: 734, 308; anchor: left center; size: 8.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text sys_rx_total { at: 596, 348; anchor: left center; size: 9; color: faint; width: 120; lines: 1; family: "Space Grotesk" }
+            text "UP"   { at: 734, 308; anchor: left center; size: 9; weight: 700; color: faint; family: "Space Grotesk" }
             text sys_tx_txt   { at: 734, 328; anchor: left center; size: 17; weight: 700; color: ct.secondary; width: 112; lines: 1; family: "Space Grotesk" }
-            text sys_tx_total { at: 734, 348; anchor: left center; size: 8.5; color: faint; width: 112; lines: 1; family: "Space Grotesk" }
+            text sys_tx_total { at: 734, 348; anchor: left center; size: 9; color: faint; width: 112; lines: 1; family: "Space Grotesk" }
 
             //  Mirrored 30-sample vector RX/TX recessed glass well (`x = 858..1064`, mid `y = 336`)
             GlassWell(856, 302, 210, 68, 10)
@@ -809,8 +851,8 @@ part CenterPanel {
                     line { from: x0 + sk_k * dx, 540; to: x0 + sk_k * dx, 606; width: 1.2; color: ct.secondary; opacity: 62%; show: dhr_k >= 0 }
                     ellipse { at: x0 + sk_k * dx, sk_y; radius: 4; color: ct.primary; show: dhr_k >= 0 }
 
-                    text "24h" { at: 600, 622; anchor: left center; size: 9.5; weight: 700; color: ink; opacity: 65%; family: "Space Grotesk" }
-                    text "hover curve" { at: 826, 622; anchor: right center; size: 9.5; color: faint; opacity: 75%; show: dhr_k < 0; family: "Space Grotesk" }
+                    text "24h" { at: 600, 622; anchor: left center; size: 10; weight: 700; color: ink; opacity: 65%; family: "Space Grotesk" }
+                    text "hover curve" { at: 826, 622; anchor: right center; size: 10; color: faint; opacity: 75%; show: dhr_k < 0; family: "Space Grotesk" }
                     text wx_hrs[sk_k].label .. " · " .. wx_hrs[sk_k].deg { at: 826, 622; anchor: right center; size: 10; weight: 700; color: ct.primary; show: dhr_k >= 0; family: "Space Grotesk" }
                 }
 
@@ -835,7 +877,7 @@ part CenterPanel {
                         on leave ct_wx_d.$d { wx_hv = -1 }
                     }
                 }
-                text wx_updated { at: 596, 654; anchor: left center; size: 9.5; color: ink; opacity: 62%; family: "Space Grotesk" }
+                text wx_updated { at: 596, 654; anchor: left center; size: 10; color: ink; opacity: 62%; family: "Space Grotesk" }
             }
         }
 
@@ -872,7 +914,7 @@ part CenterPanel {
                     text sys_cpu_meta { at: 526, 178; anchor: right center; size: 10.5; color: faint; width: 320; lines: 1; align: right; family: "Space Grotesk" }
                     CtGlowArc(110, 240, 42, 360 * max(0.004, sys_cpu) * 1deg, 180 * sys_cpu * 1deg, 8, mix(ct.primary, alert, clamp((sys_cpu - 0.8) / 0.2, 0, 1)))
                     text sys_cpu_txt { at: 110, 236; anchor: center; size: 26; weight: 700; color: ink; family: "Space Grotesk" }
-                    text sys_load    { at: 110, 294; anchor: center; size: 9.5; color: faint; family: "Space Grotesk" }
+                    text sys_load    { at: 110, 294; anchor: center; size: 10; color: faint; family: "Space Grotesk" }
                     text sys_threads { at: 110, 310; anchor: center; size: 9; color: faint; opacity: 75%; family: "Space Grotesk" }
 
                     //  CPU Vector History Chart (`x = 172..524`, `y = 200..268`, baseline `y = 264`, h = `60`)
@@ -1075,7 +1117,7 @@ part CenterPanel {
                         text sys_temps.$t.txt { at: 526, ty; anchor: right center; size: 10; weight: 700; color: ink; show: t < sys_temps.count; family: "Space Grotesk" }
                     }
                     text "No temperature sensors." { at: 54, 730; anchor: left center; size: 11; color: faint; show: sys_temps.count < 1; family: "Space Grotesk" }
-                    text sys_fans { at: 54, 922; anchor: left center; size: 9.5; color: faint; width: 472; lines: 1; family: "Space Grotesk" }
+                    text sys_fans { at: 54, 922; anchor: left center; size: 10; color: faint; width: 472; lines: 1; family: "Space Grotesk" }
 
                     //  ── RIGHT COLUMN (x = 556, w = 520): GPU / NETWORK / STORAGE ──
                     //  GPU Crystal Glass Card (`y = 156..398`)
@@ -1089,13 +1131,13 @@ part CenterPanel {
                         text sys_gpu_txt { at: 628, 240; anchor: center; size: 20; weight: 700; color: ink; family: "Space Grotesk" }
                     }
                     text "No GPU sensors found" { at: 628, 244; anchor: center; size: 11.5; color: faint; show: not sys_gpu_on; family: "Space Grotesk" }
-                    text "VRAM"  { at: 706, 206; anchor: left center; size: 9.5; color: faint; family: "Space Grotesk" }
+                    text "VRAM"  { at: 706, 206; anchor: left center; size: 10; color: faint; family: "Space Grotesk" }
                     text sys_gpu_vram  { at: 1058, 206; anchor: right center; size: 11; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-                    text "Power" { at: 706, 230; anchor: left center; size: 9.5; color: faint; family: "Space Grotesk" }
+                    text "Power" { at: 706, 230; anchor: left center; size: 10; color: faint; family: "Space Grotesk" }
                     text sys_gpu_power { at: 1058, 230; anchor: right center; size: 11; weight: 600; color: ink; family: "Space Grotesk" }
-                    text "Temp"  { at: 706, 256; anchor: left center; size: 9.5; color: faint; family: "Space Grotesk" }
+                    text "Temp"  { at: 706, 256; anchor: left center; size: 10; color: faint; family: "Space Grotesk" }
                     text sys_gpu_temp  { at: 750, 256; anchor: left center; size: 11; weight: 700; color: ink; family: "Space Grotesk" }
-                    text "Fan"   { at: 830, 256; anchor: left center; size: 9.5; color: faint; family: "Space Grotesk" }
+                    text "Fan"   { at: 830, 256; anchor: left center; size: 10; color: faint; family: "Space Grotesk" }
                     text sys_gpu_fan   { at: 862, 256; anchor: left center; size: 11; weight: 700; color: ink; family: "Space Grotesk" }
                     text sys_gpu_clock { at: 1058, 256; anchor: right center; size: 10.5; weight: 700; color: ct.primary; family: "Space Grotesk" }
 
@@ -1185,8 +1227,8 @@ part CenterPanel {
                     text sys_ip    { at: 574, 456; anchor: left center; size: 10; color: faint; family: "Space Grotesk"; selectable: true }
                     text "RX  " .. sys_rx_txt   { at: 786, 454; anchor: left center; size: 13; weight: 700; color: ct.primary; family: "Space Grotesk" }
                     text "TX  " .. sys_tx_txt   { at: 936, 454; anchor: left center; size: 13; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-                    text sys_rx_total { at: 786, 470; anchor: left center; size: 8.5; color: faint; family: "Space Grotesk" }
-                    text sys_tx_total { at: 936, 470; anchor: left center; size: 8.5; color: faint; family: "Space Grotesk" }
+                    text sys_rx_total { at: 786, 470; anchor: left center; size: 9; color: faint; family: "Space Grotesk" }
+                    text sys_tx_total { at: 936, 470; anchor: left center; size: 9; color: faint; family: "Space Grotesk" }
 
                     //  Mirrored RX/TX Recessed Glass Well + Baseline (`y = 546`)
                     GlassWell(574, 488, 484, 114, 12)
@@ -1205,7 +1247,7 @@ part CenterPanel {
                     //  Disk & Storage Crystal Glass Card (`y = 634..942`)
                     GlassCard(556, 634, 520, 308, 18)
                     text "STORAGE" { at: 574, 656; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-                    text sys_dr_txt .. " read" { at: 1058, 656; anchor: right center; size: 9.5; color: faint; family: "Space Grotesk" }
+                    text sys_dr_txt .. " read" { at: 1058, 656; anchor: right center; size: 10; color: faint; family: "Space Grotesk" }
                     repeat m in 0..4 {
                         let my = 690 + m * 36
                         group {
@@ -1239,20 +1281,13 @@ part CenterPanel {
                     on scroll ct_sort_mem { ct_sys_sc_to = clamp(ct_sys_sc_to - wheel * 54, 0, sys.max_s) }
                     on press ct_sort_mem { emit ui_sound; sys_proc_sort = 1 }
 
-                    repeat p in 0..10 {
-                        let py = 1006 + p * 26
-                        group {
-                            show: p < sys_procs.count
-                            box { from: 54, py; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
-                            text sys_procs.$p.name { at: 66, py + 11; anchor: left center; size: 11.5; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
-                            box { from: 340, py + 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
-                            box { from: 340, py + 8.5; size: 244 * clamp(sys_procs.$p.cpu, 0, 1), 5; corner: 2.5; color: mix(ct.primary, alert, clamp((sys_procs.$p.cpu - 0.75) / 0.25, 0, 1)); opacity: 84% }
-                            text sys_procs.$p.cpu_txt { at: 648, py + 11; anchor: right center; size: 10; weight: 700; color: ink; family: "Space Grotesk" }
-                            box { from: 672, py + 8.5; size: 212, 5; corner: 2.5; color: ink; opacity: 8% }
-                            box { from: 672, py + 8.5; size: 212 * clamp(sys_procs.$p.mem, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 64% }
-                            text sys_procs.$p.mem_txt { at: 952, py + 11; anchor: right center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-                            text sys_procs.$p.mem_mb  { at: 1050, py + 11; anchor: right center; size: 10; color: faint; family: "Space Grotesk" }
-                        }
+                    column ct_proc_list {
+                        at: 54, 1006
+                        view: 1004, 262
+                        step: 26
+                        gap: 0
+                        content: sys_procs.count * 26
+                        for r in sys_procs { CtProcRow(r) }
                     }
                     text "Waiting for programs…" { at: 54, 1020; anchor: left center; size: 11; color: faint; show: sys_procs.count < 1; family: "Space Grotesk" }
 
@@ -1272,19 +1307,13 @@ part CenterPanel {
                     on scroll ct_sort_tx { ct_sys_sc_to = clamp(ct_sys_sc_to - wheel * 54, 0, sys.max_s) }
                     on press ct_sort_tx { emit ui_sound; sys_net_sort = 1 }
 
-                    repeat n in 0..10 {
-                        let ny = 1348 + n * 26
-                        group {
-                            show: n < sys_net_procs.count
-                            box { from: 54, ny; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
-                            text sys_net_procs.$n.name { at: 66, ny + 11; anchor: left center; size: 11.5; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
-                            box { from: 340, ny + 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
-                            box { from: 340, ny + 8.5; size: 244 * clamp(sys_net_procs.$n.rx, 0, 1), 5; corner: 2.5; color: ct.primary; opacity: 84%; show: sys_net_procs.$n.rx_active }
-                            text sys_net_procs.$n.rx_txt { at: 698, ny + 11; anchor: right center; size: 10; weight: 700; color: if(sys_net_procs.$n.rx_active, ct.primary, faint); family: "Space Grotesk" }
-                            box { from: 720, ny + 8.5; size: 222, 5; corner: 2.5; color: ink; opacity: 8% }
-                            box { from: 720, ny + 8.5; size: 222 * clamp(sys_net_procs.$n.tx, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 74%; show: sys_net_procs.$n.tx_active }
-                            text sys_net_procs.$n.tx_txt { at: 1050, ny + 11; anchor: right center; size: 10; weight: 700; color: if(sys_net_procs.$n.tx_active, ct.secondary, faint); family: "Space Grotesk" }
-                        }
+                    column ct_net_list {
+                        at: 54, 1348
+                        view: 1004, 262
+                        step: 26
+                        gap: 0
+                        content: sys_net_procs.count * 26
+                        for r in sys_net_procs { CtNetRow(r) }
                     }
                     text "No active network connections." { at: 54, 1362; anchor: left center; size: 11; color: faint; show: sys_net_procs.count < 1; family: "Space Grotesk" }
                 }
@@ -1294,7 +1323,7 @@ part CenterPanel {
                     let fk = (f + 1) / 12
                     box { from: 36, 622 + f * 4; size: 1042, 4.5; color: #05090e; opacity: 26% * fk * fk * sys.cue }
                 }
-                let sys.cuey = 644 + 2 * sin(ct_clk * 240)
+                let sys.cuey = 644
                 GlassPrism(511, sys.cuey - 13, 92, 26, 13, sys_cue_hit.hover, 1, sys.cue)
                 path { at: 530, sys.cuey - 1; stroke: 1.5; color: ct.secondary; opacity: sys.cue; move -4, -2; line 0, 2; line 4, -2 }
                 text "More" { at: 566, sys.cuey; anchor: center; size: 12.5; weight: 700; color: ink; opacity: sys.cue; family: "Space Grotesk" }
@@ -1323,7 +1352,7 @@ part CenterPanel {
 
             //  Left Pane: Applications Crystal Glass Card
             GlassCard(36, 160, 300, 488, 20)
-            text "APPLICATIONS" { at: 56, 182; anchor: left center; size: 9.5; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            text "APPLICATIONS" { at: 56, 182; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
             line { from: 56, 198; to: 316, 198; width: 1; color: ink; opacity: 10% }
             column ct_tray_list {
                 at: 52, 210
@@ -1338,11 +1367,11 @@ part CenterPanel {
             text "No tray items" { at: 186, 330; anchor: center; size: 17; weight: 700; color: ink; show: tray_items.count < 1; family: "Space Grotesk" }
             text "Run an app that publishes a StatusNotifier item." { at: 186, 356; anchor: center; size: 10.5; color: faint; width: 232; lines: 2; align: center; show: tray_items.count < 1; family: "Space Grotesk" }
 
-            //  Middle Pane: Actions Crystal Glass Card
+            //  Middle Pane: Actions Crystal Glass Card (expands when no submenu is open)
             group {
                 move: 16 * (1 - ct_tray_m_p) * if(motion.reduced, 0, 1), 0
-                GlassCard(352, 160, 420, 488, 20)
-                text "ACTIONS" { at: 372, 182; anchor: left center; size: 9.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+                GlassCard(352, 160, 732 - 312 * ct_tray_s_p, 488, 20)
+                text "ACTIONS" { at: 372, 182; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
                 text tray_items[tray_menu_row].name { at: 372, 200; anchor: left center; size: 12; weight: 600; color: ink; width: 328; lines: 1; show: tray_menu_open; family: "Space Grotesk" }
                 text "Choose an app" { at: 372, 200; anchor: left center; size: 12; weight: 600; color: faint; width: 328; lines: 1; show: not tray_menu_open; family: "Space Grotesk" }
                 line { from: 734, 174; to: 746, 186; width: 1.4; color: ink; opacity: 65%; show: tray_menu_open }
@@ -1361,15 +1390,16 @@ part CenterPanel {
                         CtTrayMenuRow(r, sel: tray_menu_sel, hover_ev: center_tray_menu_hover, click_ev: center_tray_menu_click)
                     }
                 }
-                text "Hover an app to open its actions." { at: 562, 360; anchor: center; size: 11.5; color: faint; show: not tray_menu_open; family: "Space Grotesk" }
-                text "This item has no actions." { at: 562, 360; anchor: center; size: 11.5; color: faint; show: tray_menu_open and tray_menu_count < 1; family: "Space Grotesk" }
+                text "Hover an app to open its actions." { at: 718 - 156 * ct_tray_s_p, 360; anchor: center; size: 11.5; color: faint; show: not tray_menu_open; family: "Space Grotesk" }
+                text "This item has no actions." { at: 718 - 156 * ct_tray_s_p, 360; anchor: center; size: 11.5; color: faint; show: tray_menu_open and tray_menu_count < 1; family: "Space Grotesk" }
             }
 
-            //  Right Pane: Submenu Crystal Glass Card
+            //  Floating submenu flyout (hidden and replaced by wider actions card when closed)
             group {
+                show: tray_submenu_open or ct_tray_s_p > 0.01
                 move: 16 * (1 - ct_tray_s_p) * if(motion.reduced, 0, 1), 0
                 GlassCard(788, 160, 296, 488, 20)
-                text "SUBMENU" { at: 808, 182; anchor: left center; size: 9.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+                text "SUBMENU" { at: 808, 182; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
                 column ct_tray_sub_list {
                     at: 804, 220
                     view: 264, 412
@@ -1527,7 +1557,7 @@ part CenterPanel {
                 line { from: 238 + 99 * cos(sa), 294 + 99 * sin(sa); to: 238 + 107 * cos(sa), 294 + 107 * sin(sa); width: if(mod(s, 3) == 0, 1.5, 0.8); color: if(s / 36 <= aud.volume, ct.secondary, ink); opacity: if(s / 36 <= aud.volume, 72%, 14%) }
             }
             text number(aud.volume * 100, 0, "%") { at: 238, 282; anchor: center; size: 44; weight: 700; color: if(aud.muted, faint, ink); family: "Space Grotesk" }
-            text pick(aud.muted, "VOLUME · DRAG/SCROLL", "MUTED") { at: 238, 320; anchor: center; size: 9.5; weight: 700; color: if(aud.muted, alert, faint); family: "Space Grotesk" }
+            text pick(aud.muted, "VOLUME · DRAG/SCROLL", "MUTED") { at: 238, 320; anchor: center; size: 10; weight: 700; color: if(aud.muted, alert, faint); family: "Space Grotesk" }
             zone box ct_aud_dial { from: 114, 170; size: 248, 248; corner: 124; cursor: pointer; label: "Adjust volume dial" }
             on scroll ct_aud_dial { emit center_audio_set(clamp(aud.volume + wheel * 0.04, 0, 1)) }
             on press  ct_aud_dial { aud_drag_y = pointer.y; aud_drag_v = aud.volume }
@@ -1574,7 +1604,7 @@ part CenterPanel {
             text "APPLICATION MIXER" { at: 484, 222; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             box { from: 992, 212; size: 72, 20; corner: 10; color: #ffffff; opacity: if(audio_apps_count > 0, 10%, 5%) }
             box { from: 992, 212; size: 72, 20; corner: 10; stroke: 0.8; color: #ffffff; opacity: if(audio_apps_count > 0, 26%, 12%) }
-            text number(audio_apps_count, 0, " active") { at: 1028, 222; anchor: center; size: 9.5; weight: 700; color: if(audio_apps_count > 0, ct.primary, faint); family: "Space Grotesk" }
+            text number(audio_apps_count, 0, " active") { at: 1028, 222; anchor: center; size: 10; weight: 700; color: if(audio_apps_count > 0, ct.primary, faint); family: "Space Grotesk" }
 
             group {
                 clip box { from: 478, 244; size: 592, 268 }
@@ -1595,11 +1625,11 @@ part CenterPanel {
                             box { from: 484, ry; size: 580, 56; corner: 12; stroke: 0.85; color: #ffffff; opacity: if(audio_apps.$a.active, 20%, 10%) + 14% * ct_app_sl.$a.hover }
                             ellipse { at: 500, ry + 28; radius: 3.5; color: if(audio_apps.$a.muted, alert, if(audio_apps.$a.active, app_col, faint)); opacity: if(audio_apps.$a.active or audio_apps.$a.muted, 92%, 45%) }
                             text audio_apps.$a.name  { at: 514, ry + 19; anchor: left center; size: 12; weight: 700; color: if(audio_apps.$a.muted, faint, ink); width: 154; lines: 1; family: "Space Grotesk" }
-                            text audio_apps.$a.media { at: 514, ry + 37; anchor: left center; size: 9.5; color: faint; width: 154; lines: 1; family: "Space Grotesk" }
+                            text audio_apps.$a.media { at: 514, ry + 37; anchor: left center; size: 10; color: faint; width: 154; lines: 1; family: "Space Grotesk" }
 
                             box { from: 676, ry + 15; size: 52, 26; corner: 13; color: #ffffff; opacity: if(audio_apps.$a.muted, 16%, 7%) + 10% * ct_app_mute.$a.hover }
                             box { from: 676, ry + 15; size: 52, 26; corner: 13; stroke: 0.9; color: #ffffff; opacity: 22% + 18% * ct_app_mute.$a.hover }
-                            text if(audio_apps.$a.muted, "Muted", "Mute") { at: 702, ry + 28; anchor: center; size: 9.5; weight: 700; color: if(audio_apps.$a.muted, alert, app_col); family: "Space Grotesk" }
+                            text if(audio_apps.$a.muted, "Muted", "Mute") { at: 702, ry + 28; anchor: center; size: 10; weight: 700; color: if(audio_apps.$a.muted, alert, app_col); family: "Space Grotesk" }
                             zone box ct_app_mute.$a { from: 676, ry + 15; size: 52, 26; corner: 13; cursor: pointer; active: row_in_view; label: audio_apps.$a.name }
                             on press  ct_app_mute.$a { ripple ct_app_mute.$a; emit ui_sound; emit center_app_mute(a) }
                             on scroll ct_app_mute.$a { ct_app_sc_to = clamp(ct_app_sc_to - wheel * 48, 0, if(app.can_scroll, app.max_s, 0)) }
@@ -1694,11 +1724,11 @@ part CenterPanel {
                         box { at: dx + 46, dy + 2; size: 18, 2; corner: 1; color: if(is_today, ct.primary, if(is_off, ct.off, if(is_work, ct.work, ct.secondary))); opacity: 88%; show: is_today or is_off or is_work or is_anniv }
                         text number(ct_days.$d.day, 0, "") { at: dx + 46, dy + 17; anchor: center; size: 17; weight: if(is_today, 700, 500); color: if(ct_days.$d.cur, if(is_today, ct.primary, ink), faint); opacity: if(ct_days.$d.cur, 100%, 45%); family: "Space Grotesk" }
                         ellipse { at: dx + 82, dy + 9; radius: 2.3; color: ct.primary; show: is_today }
-                        text ct_days.$d.label { at: dx + 46, dy + 33; anchor: center; size: 7.5; color: if(is_today, ct.primary, if(is_off, ct.off, if(is_work, ct.work, if(is_anniv, ct.secondary, faint)))); width: 86; lines: 1; family: "Noto Sans CJK SC" }
-                        text "休" { at: dx + 9, dy + 46; anchor: left center; size: 7; weight: 700; color: ct.off; show: is_off; family: "Noto Sans CJK SC" }
-                        text "班" { at: dx + 9, dy + 46; anchor: left center; size: 7; weight: 700; color: ct.work; show: is_work; family: "Noto Sans CJK SC" }
-                        text ct_days.$d.holiday { at: dx + 21, dy + 46; anchor: left center; size: 6.5; color: if(is_off, ct.off, ct.work); width: 50; lines: 1; show: is_off or is_work; family: "Noto Sans CJK SC" }
-                        text ct_days.$d.anniv { at: dx + 8, dy + 46; anchor: left center; size: 6.5; color: ct.secondary; width: 66; lines: 1; show: is_anniv and not is_off and not is_work; family: "Noto Sans CJK SC" }
+                        text ct_days.$d.label { at: dx + 46, dy + 33; anchor: center; size: 9; color: if(is_today, ct.primary, if(is_off, ct.off, if(is_work, ct.work, if(is_anniv, ct.secondary, faint)))); width: 86; lines: 1; family: "Noto Sans CJK SC" }
+                        text "休" { at: dx + 9, dy + 46; anchor: left center; size: 9; weight: 700; color: ct.off; show: is_off; family: "Noto Sans CJK SC" }
+                        text "班" { at: dx + 9, dy + 46; anchor: left center; size: 9; weight: 700; color: ct.work; show: is_work; family: "Noto Sans CJK SC" }
+                        text ct_days.$d.holiday { at: dx + 21, dy + 46; anchor: left center; size: 8; color: if(is_off, ct.off, ct.work); width: 50; lines: 1; show: is_off or is_work; family: "Noto Sans CJK SC" }
+                        text ct_days.$d.anniv { at: dx + 8, dy + 46; anchor: left center; size: 8; color: ct.secondary; width: 66; lines: 1; show: is_anniv and not is_off and not is_work; family: "Noto Sans CJK SC" }
                         repeat a in 0..2 {
                             ellipse { at: dx + 78 + a * 6, dy + 46; radius: 2; color: ct.secondary; opacity: 82%; show: is_anniv and ct_days.$d.anniv_count > a }
                         }
@@ -1719,7 +1749,7 @@ part CenterPanel {
             text ct_weekday     { at: 919, 434; anchor: center; size: 14; weight: 600; color: ct.primary; family: "Noto Sans CJK SC" }
             text ct_weeknum     { at: 919, 456; anchor: center; size: 10.5; color: faint; family: "Space Grotesk" }
             line { from: 800, 480; to: 1038, 480; width: 1; color: #ffffff; opacity: 12% }
-            text ct_countdown_title { at: 800, 502; anchor: left center; size: 9.5; weight: 700; color: ct.secondary; family: "Noto Sans CJK SC" }
+            text ct_countdown_title { at: 800, 502; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Noto Sans CJK SC" }
             repeat c in 0..2 {
                 let cy = 524 + c * 56
                 group {
@@ -1744,7 +1774,7 @@ part CenterPanel {
             text "Jump to a surface, flip toggles, hold 1 s — or press the floating key on any card." { at: 36, 140; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
 
             //  1. Surface Launcher Row (Pure Optical Crystal Glass Cards)
-            text "SURFACES" { at: 36, 168; anchor: left center; size: 9.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "SURFACES" { at: 36, 168; anchor: left center; size: 10; weight: 700; color: faint; family: "Space Grotesk" }
             GlassCard(36, 184, 244, 100, 16, ct_action_search.hover)
             ellipse { at: 66, 214; radius: 13; stroke: 1.7; color: ct.primary }
             line { from: 75, 223; to: 83, 231; width: 1.8; color: ct.primary }
@@ -1785,7 +1815,7 @@ part CenterPanel {
             on ct_act_run(k) while k == 3 { emit ct_key_flash(3); ripple ct_action_lock; emit ui_sound; emit lock_now }
 
             //  2. Quick Controls: Pure Crystal Glass Cards (glass clarity & rim intensify when active)
-            text "QUICK CONTROLS" { at: 36, 308; anchor: left center; size: 9.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "QUICK CONTROLS" { at: 36, 308; anchor: left center; size: 10; weight: 700; color: faint; family: "Space Grotesk" }
             repeat q in 0..4 {
                 let qx = 36 + q * 254
                 let qy = 324
@@ -1811,7 +1841,7 @@ part CenterPanel {
             }
 
             //  3. Session Safety Row: Pure Crystal Glass Cards + 1s Hold Liquid Rise + Particle Shatter
-            text "SESSION (HOLD 1 S)" { at: 36, 444; anchor: left center; size: 9.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "SESSION (HOLD 1 S)" { at: 36, 444; anchor: left center; size: 10; weight: 700; color: faint; family: "Space Grotesk" }
 
             //  Card 0: Log out
             let pwx0 = sin(ct_clk * 4200) * 3.5 * pw_hp0 * if(motion.reduced, 0, 1)
@@ -1837,7 +1867,7 @@ part CenterPanel {
                 text "End niri session cleanly" { at: 102, 514; anchor: left center; size: 11; color: faint; family: "Space Grotesk" }
                 CtKeyCap(36 + 316, 462 + 8, "Q", 8, ct.primary, max(ct_pwr_0.hover, pw_hp0), clamp(pw_hp0 * 2, 0, 1))
             }
-            particles { at: 201, 514; area: 280, 84; count: 28; life: 0.45s .. 0.9s; speed: 80 .. 240; spread: 360deg
+            particles { at: 201, 514; area: 280, 84; count: 18; life: 0.4s .. 0.75s; speed: 80 .. 210; spread: 360deg
                 gravity: 0, 380; drag: 1.3; size: 6, 2; colors: ct.primary, ink; opacity: 100%, 0%; shape: square; burst: pw_shatter0 }
             zone box ct_pwr_0 { from: 36, 462; size: 330, 104; corner: 16; cursor: pointer; label: "Hold 1 second to log out" }
             on press   ct_pwr_0 { pw_s0 = ct_clk; pw_d0 = true; pw_h0 = -10 }
@@ -1869,7 +1899,7 @@ part CenterPanel {
                 text "Reboot this computer" { at: 452, 514; anchor: left center; size: 11; color: faint; family: "Space Grotesk" }
                 CtKeyCap(386 + 316, 462 + 8, "R", 9, ct.secondary, max(ct_pwr_1.hover, pw_hp1), clamp(pw_hp1 * 2, 0, 1))
             }
-            particles { at: 551, 514; area: 280, 84; count: 28; life: 0.45s .. 0.9s; speed: 80 .. 240; spread: 360deg
+            particles { at: 551, 514; area: 280, 84; count: 18; life: 0.4s .. 0.75s; speed: 80 .. 210; spread: 360deg
                 gravity: 0, 380; drag: 1.3; size: 6, 2; colors: ct.secondary, ink; opacity: 100%, 0%; shape: square; burst: pw_shatter1 }
             zone box ct_pwr_1 { from: 386, 462; size: 330, 104; corner: 16; cursor: pointer; label: "Hold 1 second to restart" }
             on press   ct_pwr_1 { pw_s1 = ct_clk; pw_d1 = true; pw_h1 = -10 }
@@ -1901,7 +1931,7 @@ part CenterPanel {
                 text "Power off hardware safely" { at: 802, 514; anchor: left center; size: 11; color: faint; family: "Space Grotesk" }
                 CtKeyCap(736 + 316, 462 + 8, "P", 10, alert, max(ct_pwr_2.hover, pw_hp2), clamp(pw_hp2 * 2, 0, 1))
             }
-            particles { at: 901, 514; area: 280, 84; count: 28; life: 0.45s .. 0.9s; speed: 80 .. 240; spread: 360deg
+            particles { at: 901, 514; area: 280, 84; count: 18; life: 0.4s .. 0.75s; speed: 80 .. 210; spread: 360deg
                 gravity: 0, 380; drag: 1.3; size: 6, 2; colors: alert, ct.primary; opacity: 100%, 0%; shape: square; burst: pw_shatter2 }
             zone box ct_pwr_2 { from: 736, 462; size: 330, 104; corner: 16; cursor: pointer; label: "Hold 1 second to shut down" }
             on press   ct_pwr_2 { pw_s2 = ct_clk; pw_d2 = true; pw_h2 = -10 }
@@ -1969,7 +1999,7 @@ part CenterPanel {
             GlassModal(40, 40, 520, 210, 22)
             zone box ct_power_body { from: 40, 40; size: 520, 210; corner: 22; active: center_power_confirm >= 0; label: "Session confirmation card" }
             on press ct_power_body { center_power_confirm = center_power_confirm }
-            text "SESSION ACTION" { at: 68, 66; anchor: left center; size: 9.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text "SESSION ACTION" { at: 68, 66; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             text pick(center_power_confirm, "Log out?", "Restart?", "Shut down?") { at: 68, 108; anchor: left center; size: 28; weight: 700; color: ink; family: "Space Grotesk" }
             text pick(center_power_confirm, "End this niri session and return to the greeter.", "Reboot the machine. Open work will be interrupted.", "Power off the machine. Open work will be interrupted.") { at: 68, 138; anchor: left top; size: 12; color: faint; width: 464; lines: 2; line_height: 1.3; family: "Space Grotesk" }
             GlassPrism(68, 194, 130, 34, 17, ct_power_cancel.hover, 0)
@@ -1981,7 +2011,7 @@ part CenterPanel {
             text "Confirm" { at: 467, 211; anchor: center; size: 12; weight: 700; color: alert; family: "Space Grotesk" }
             zone box ct_power_confirm { from: 402, 194; size: 130, 34; corner: 17; cursor: pointer; role: button; agent: no; label: "Confirm power action" }
             on press ct_power_confirm { emit ui_sound; emit center_power_do }
-            text "Esc cancel · Enter confirm" { at: 300, 239; anchor: center; size: 9.5; color: faint; opacity: 84%; family: "Space Grotesk" }
+            text "Esc cancel · Enter confirm" { at: 300, 239; anchor: center; size: 10; color: faint; opacity: 84%; family: "Space Grotesk" }
         }
     }
 

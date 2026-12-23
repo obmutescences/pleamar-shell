@@ -4,10 +4,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     #  The engine, built from its Git source instead of whichever pleamar
-    #  happens to be in /nix/store.  The input follows upstream main; the
+    #  happens to be in /nix/store.  The input follows upstream exp3; the
     #  lockfile pins the latest fetched revision until `nix flake update pleamar`.
     pleamar = {
-      url = "github:k4ditano/pleamar/main";
+      url = "github:k4ditano/pleamar/exp3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     #  The released skwd-wall v2 binaries.  Its daemon owns the background
@@ -34,6 +34,10 @@
       pleamarFor = pkgs:
         let base = pleamar.packages.${pkgs.stdenv.hostPlatform.system}.default;
         in base.overrideAttrs (old: {
+          #  exp3's fontconfig binding uses pkg-config during the Rust build,
+          #  but the upstream package does not expose those two inputs here.
+          nativeBuildInputs = (old.nativeBuildInputs or []) ++ [ pkgs.pkg-config pkgs.python3 ];
+          buildInputs = (old.buildInputs or []) ++ [ pkgs.fontconfig ];
           patches = (old.patches or []) ++ [
             ./nix/pleamar-layer-names.patch
           ];

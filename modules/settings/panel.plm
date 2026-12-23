@@ -21,8 +21,8 @@ part ConfigPanel {
     let cp.mint = aqua
     let cp.step = 68
     let cp.y0 = 172
-    let cp.sl_x = 532
-    let cp.sl_w = 196
+    let cp.sl_x = 490
+    let cp.sl_w = 280
     let cp.vx = 250
     let cp.vw = 570
     let cp.vy = 172
@@ -30,7 +30,7 @@ part ConfigPanel {
     let cp.rx = 804
     let cp.nav_y = 104
     let cp.nav_step = 26.5
-    let cp.sx = screen.width / 2 - 430
+    let cp.sx = screen.width / 2 - 560
 
     //  Header gear ratchet animation: each page change rotates one 45° click.
     fact cp_gear_n = 0
@@ -291,7 +291,7 @@ part ConfigPanel {
         }
         GlassPrism(493, cuey - 13, 84, 26, 13, hot, 1, cue)
         path { at: 511, cuey - 1; stroke: 1.5; color: cp.mint; opacity: cue; move -4, -2; line 0, 2; line 4, -2 }
-        text "More" { at: 545, cuey; anchor: center; size: 12.5; weight: 700; color: ink; opacity: cue; family: "Space Grotesk" }
+        text "More" { at: 545, cuey; anchor: center; size: 13; weight: 700; color: ink; opacity: cue; family: "Space Grotesk" }
     }
 
     //  GPU pencil dotted leader connecting label right edge to control left edge.
@@ -356,6 +356,12 @@ part ConfigPanel {
             show: slider_fill > 0 and p_hi > 0.008
         }
 
+        //  Subtle scale ticks under the track.
+        repeat tk in 0..5 {
+            let tx = x0 + w * tk / 4
+            line { from: tx, y + 9; to: tx, y + 12; width: 1; color: faint; opacity: 18% * (1 - 0.45 * dim) }
+        }
+
         //  Jelly thumb stretching between lead & trail positions.
         let tw = max(5, kx_hi - kx_lo + 4.5)
         let th = 16 - 3 * m
@@ -416,12 +422,12 @@ part ConfigPanel {
 
     //  ── Panel Frame + Modal Shield ──────────────────────────────────────
 
-    zone box cp_shield { from: 0, 0; size: 860, 820; active: panel_open; role: region; label: "Settings" }
+    zone box cp_shield { from: 0, 0; size: 1120, 820; active: panel_open; role: region; label: "Settings" }
     on press cp_shield { panel_open = panel_open }
-    clip inset 0 box { from: 0, 0; size: 860, 820; corner: 26 }
-    PanelBackdrop(0, 0, 860, 820, 26, cp.sx, notch_clock_h)
+    clip inset 0 box { from: 0, 0; size: 1120, 820; corner: 26 }
+    PanelBackdrop(0, 0, 1120, 820, 26, cp.sx, notch_clock_h)
 
-    //  ── Header (28..832) + Ratchet Gear + Breadcrumb ────────────────────
+    //  ── Header (28..1092) + Ratchet Gear + Breadcrumb ────────────────────
     group {
         //  8-tooth gear badge rotating 45° per page navigation.
         group {
@@ -437,19 +443,19 @@ part ConfigPanel {
         text "Settings" { at: 70, 44; anchor: left center; size: 23; weight: 700; color: ink; family: "Space Grotesk" }
         text "·" { at: 182, 44; anchor: center; size: 16; color: faint; opacity: 55% }
         text pick(settings_page, "LOOK", "LOOK", "SHELL", "SHELL", "LOOK", "SHELL", "SHELL", "SCREEN", "SCREEN", "SYSTEM", "LOOK", "WIDGETS", "WIDGETS", "WIDGETS") {
-            at: 198, 45; anchor: left center; size: 12.5; weight: 700; color: faint; family: "Space Grotesk"; measure: cp_parent
+            at: 198, 45; anchor: left center; size: 13; weight: 700; color: faint; family: "Space Grotesk"; measure: cp_parent
         }
         text "›" { at: 207 + cp_parent.width, 44; anchor: center; size: 14; color: faint; opacity: 50% }
         text pick(settings_page, "Frame music", "Glass", "Bar", "Font", "Wallpaper", "Notifications", "Motion", "Lock screen", "Idle", "Weather", "Theme", "Countdown", "Weather", "Keycast") {
             at: 217 + cp_parent.width, 45; anchor: left center; size: 14; weight: 700; color: cp.mint; family: "Space Grotesk"
         }
 
-        GlassOrb(812, 44, 15, cp_close.hover)
-        line { from: 807, 39; to: 817, 49; width: 1.7; color: ink }
-        line { from: 817, 39; to: 807, 49; width: 1.7; color: ink }
-        zone box cp_close { from: 794, 26; size: 36, 36; corner: 18; cursor: pointer; label: "Close settings" }
+        GlassOrb(1076, 44, 15, cp_close.hover)
+        line { from: 1071, 39; to: 1081, 49; width: 1.7; color: ink }
+        line { from: 1081, 39; to: 1071, 49; width: 1.7; color: ink }
+        zone box cp_close { from: 1058, 26; size: 36, 36; corner: 18; cursor: pointer; label: "Close settings" }
         on press cp_close { emit ui_sound; panel_open = false }
-        line { from: 28, 78; to: 832, 78; width: 1; color: #ffffff; opacity: 14% }
+        line { from: 28, 78; to: 1092, 78; width: 1; color: #ffffff; opacity: 14% }
     }
 
     //  ── Sidebar Navigation (Pure Sculpted Crystal Slab + Gliding Lens Pill) ─
@@ -477,7 +483,7 @@ part ConfigPanel {
             let hl = max(on, cp_page_wallpaper.hover * 0.5)
             box { from: 48, yy + 6.5; size: 16, 12; corner: 3; stroke: 1.4; color: mix(faint, cp.mint, hl) }
             path { at: 50, yy + 16.5; stroke: 1.4; color: mix(faint, cp.mint, hl); move 0, 0; line 4, -5; line 8, -2; line 12, -6 }
-            text "Wallpaper" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Wallpaper" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_wallpaper { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 4; label: "Wallpaper settings" }
             on press cp_page_wallpaper { emit ui_sound; settings_page = 4 }
         }
@@ -489,7 +495,7 @@ part ConfigPanel {
             let hl = max(on, cp_page_glass.hover * 0.5)
             box { from: 48, yy + 6; size: 16, 14; corner: 4; stroke: 1.4; color: mix(faint, cp.mint, hl) }
             line { from: 51, yy + 10; to: 58, yy + 10; width: 1.2; color: mix(faint, cp.mint, hl); opacity: 70% }
-            text "Glass" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Glass" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_glass { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 1; label: "Glass settings" }
             on press cp_page_glass { emit ui_sound; settings_page = 1 }
         }
@@ -503,7 +509,7 @@ part ConfigPanel {
             ellipse { at: 53.5, yy + 11.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
             ellipse { at: 58.5, yy + 11.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
             ellipse { at: 56, yy + 15.5; radius: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Theme" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Theme" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_theme { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 10; label: "Theme settings" }
             on press cp_page_theme { emit ui_sound; settings_page = 10 }
         }
@@ -517,7 +523,7 @@ part ConfigPanel {
             line { from: 54, yy + 18; to: 54, yy + 7;  width: 2; color: mix(faint, cp.mint, hl) }
             line { from: 58, yy + 17; to: 58, yy + 9;  width: 2; color: mix(faint, cp.mint, hl) }
             line { from: 62, yy + 18; to: 62, yy + 12; width: 2; color: mix(faint, cp.mint, hl) }
-            text "Frame music" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Frame music" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_music { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 0; label: "Frame music settings" }
             on press cp_page_music { emit ui_sound; settings_page = 0 }
         }
@@ -538,7 +544,7 @@ part ConfigPanel {
             ellipse { at: 53, yy + 13; radius: 1.1; color: mix(faint, cp.mint, hl) }
             ellipse { at: 56, yy + 13; radius: 1.1; color: mix(faint, cp.mint, hl) }
             ellipse { at: 59, yy + 13; radius: 1.1; color: mix(faint, cp.mint, hl) }
-            text "Bar" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Bar" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_bar { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 2; label: "Bar settings" }
             on press cp_page_bar { emit ui_sound; settings_page = 2 }
         }
@@ -549,7 +555,7 @@ part ConfigPanel {
             let on = if(settings_page == 3, 1, 0)
             let hl = max(on, cp_page_font.hover * 0.5)
             text "Aa" { at: 56, yy + 13; anchor: center; size: 12; weight: 700; color: mix(faint, cp.mint, hl); family: "Space Grotesk" }
-            text "Font" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Font" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_font { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 3; label: "Font settings" }
             on press cp_page_font { emit ui_sound; settings_page = 3 }
         }
@@ -560,7 +566,7 @@ part ConfigPanel {
             let on = if(settings_page == 6, 1, 0)
             let hl = max(on, cp_page_motion.hover * 0.5)
             path { at: 56, yy + 13; stroke: 1.5; color: mix(faint, cp.mint, hl); move -7, 2; curve -2, -6 via -4.5, -6; curve 2, 4 via 0, 4; curve 7, -2 via 4.5, -6 }
-            text "Motion" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Motion" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_motion { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 6; label: "Motion settings" }
             on press cp_page_motion { emit ui_sound; settings_page = 6 }
         }
@@ -572,7 +578,7 @@ part ConfigPanel {
             let hl = max(on, cp_page_nt.hover * 0.5)
             path { at: 56, yy + 13; stroke: 1.4; color: mix(faint, cp.mint, hl); move -5, 4; line -5, -1; curve 5, -1 via 0, -8; line 5, 4; close }
             ellipse { at: 56, yy + 18.5; radius: 1.4; color: mix(faint, cp.mint, hl) }
-            text "Notifications" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Notifications" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_nt { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 5; label: "Notifications settings" }
             on press cp_page_nt { emit ui_sound; settings_page = 5 }
         }
@@ -593,7 +599,7 @@ part ConfigPanel {
             line { from: 49.5, yy + 11.5; to: 62.5, yy + 11.5; width: 1.1; color: mix(faint, cp.mint, hl) }
             line { from: 52.5, yy + 5.5;  to: 52.5, yy + 7.8;  width: 1.25; color: mix(faint, cp.mint, hl) }
             line { from: 59.5, yy + 5.5;  to: 59.5, yy + 7.8;  width: 1.25; color: mix(faint, cp.mint, hl) }
-            text "Countdown" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Countdown" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_wg_cd { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 11; label: "Desktop countdown settings" }
             on press cp_page_wg_cd { emit ui_sound; settings_page = 11 }
         }
@@ -605,7 +611,7 @@ part ConfigPanel {
             let hl = max(on, cp_page_wg_wx.hover * 0.5)
             ellipse { at: 58.5, yy + 10; radius: 2.8; stroke: 1.25; color: mix(faint, cp.mint, hl) }
             path { at: 54.5, yy + 14.5; stroke: 1.35; color: mix(faint, cp.mint, hl); move -4.5, 2.5; line 4.5, 2.5; curve 4.5, -1.5 via 6.5, 0.5; curve 0.5, -3.5 via 3.5, -4; curve -3.5, -1.5 via -2.5, -4.5; curve -4.5, 2.5 via -6.5, 0.5; close }
-            text "Weather" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Weather" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_wg_wx { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 12; label: "Desktop weather settings" }
             on press cp_page_wg_wx { emit ui_sound; settings_page = 12 }
         }
@@ -620,7 +626,7 @@ part ConfigPanel {
             line { from: 55, yy + 11; to: 57, yy + 11; width: 1.3; color: mix(faint, cp.mint, hl) }
             line { from: 59, yy + 11; to: 61, yy + 11; width: 1.3; color: mix(faint, cp.mint, hl) }
             line { from: 52, yy + 15.5; to: 60, yy + 15.5; width: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Keycast" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Keycast" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_wg_kc { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 13; label: "Keycast OSD settings" }
             on press cp_page_wg_kc { emit ui_sound; settings_page = 13 }
         }
@@ -639,7 +645,7 @@ part ConfigPanel {
             let hl = max(on, cp_page_lock.hover * 0.5)
             box { from: 50, yy + 12; size: 12, 9; corner: 2.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
             path { at: 56, yy + 12; stroke: 1.4; color: mix(faint, cp.mint, hl); move -3.5, 0; line -3.5, -3; curve 3.5, -3 via 0, -7; line 3.5, 0 }
-            text "Lock screen" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Lock screen" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_lock { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 7; label: "Lock screen settings" }
             on press cp_page_lock { emit ui_sound; settings_page = 7 }
         }
@@ -652,7 +658,7 @@ part ConfigPanel {
             ellipse { at: 56, yy + 13; radius: 6.5; stroke: 1.4; color: mix(faint, cp.mint, hl) }
             line { from: 56, yy + 13; to: 56, yy + 9.5; width: 1.3; color: mix(faint, cp.mint, hl) }
             line { from: 56, yy + 13; to: 59, yy + 14.5; width: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Idle" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Idle" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_idle { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 8; label: "Idle settings" }
             on press cp_page_idle { emit ui_sound; settings_page = 8 }
         }
@@ -674,7 +680,7 @@ part ConfigPanel {
             line { from: 56, yy + 19; to: 56, yy + 20.5; width: 1.3; color: mix(faint, cp.mint, hl) }
             line { from: 50, yy + 13; to: 48.5, yy + 13; width: 1.3; color: mix(faint, cp.mint, hl) }
             line { from: 62, yy + 13; to: 63.5, yy + 13; width: 1.3; color: mix(faint, cp.mint, hl) }
-            text "Weather" { at: 74, yy + 13; anchor: left center; size: 13.5; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
+            text "Weather" { at: 74, yy + 13; anchor: left center; size: 14; weight: 600; color: mix(ink, cp.mint, hl); family: "Space Grotesk" }
             zone box cp_page_weather { from: 38, yy; size: 174, 26; corner: 10; cursor: pointer; role: tab; selected: settings_page == 9; label: "Weather settings" }
             on press cp_page_weather { emit ui_sound; settings_page = 9 }
         }
@@ -682,7 +688,7 @@ part ConfigPanel {
         //  Palette footer card: pure crystal glass block housing live wallpaper swatches.
         GlassCard(28, 636, 194, 108, 16, cp_pal_card.hover)
         text "PALETTE" { at: 44, 656; anchor: left center; size: 10; weight: 700; color: faint; family: "Space Grotesk" }
-        text "Theme ›" { at: 206, 656; anchor: right center; size: 10.5; weight: 600; color: cp.mint; opacity: 70% + 30% * cp_pal_card.hover; family: "Space Grotesk" }
+        text "Theme ›" { at: 206, 656; anchor: right center; size: 11; weight: 600; color: cp.mint; opacity: 70% + 30% * cp_pal_card.hover; family: "Space Grotesk" }
         ellipse { at: 58,  684; radius: 10; color: primary }
         ellipse { at: 58,  684; radius: 10; stroke: 1; color: ink; opacity: 55% }
         ellipse { at: 88,  684; radius: 10; color: secondary }
@@ -695,6 +701,87 @@ part ConfigPanel {
         on press cp_pal_card { emit ui_sound; settings_page = 10 }
     }
 
+    //  ── Material Inspector (right rail): live look + quick presets ───────
+    group {
+        GlassCard(848, 100, 244, 600, 18)
+        text "MATERIAL" { at: 868, 128; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
+        text pick(if(glass_on, if(glass_bend, 0, 1), 2), "LENS", "BACKDROP", "FLAT") { at: 1072, 128; anchor: right center; size: 10; weight: 700; color: if(glass_on, cp.mint, faint); family: "Space Grotesk" }
+
+        body {
+            color: #ffffff
+            glass: if(glass_on, 100%, 0%)
+            opacity: if(glass_on, max(36%, 1% * glass_tint), 14%)
+            lens: glass_on and glass_bend
+            frost: if(glass_frost_auto, 0.65, clamp(glass_frost / 100, 0, 1))
+            tint: clamp(glass_color_tint / 100, 0, 1)
+            smoke: clamp(glass_smoke, 0, 1)
+            milk: clamp(glass_milk, 0, 1)
+            refraction: clamp(glass_refr, 0, 2)
+            dispersion: clamp(glass_disp, 0, 2)
+            dome: clamp(glass_dome, -1, 1)
+            mirror: clamp(glass_mirror, 0, 2)
+            highlight: clamp(glass_highlight, 0, 2)
+            ripple: clamp(glass_ripple, 0, 1)
+            rim: clamp(glass_edge / 100, 0, 1) * 78%
+            border: 0.9, #ffffff40
+            shine: if(glass_shine, pointer.x, screen.width * 0.5), if(glass_shine, pointer.y, 180)
+            shadow: 0, 8, 18, 28%
+            box { from: 868, 146; size: 204, 128; corner: 18 }
+        }
+        text "LIVE PREVIEW" { at: 882, 260; anchor: left center; size: 9.5; weight: 700; color: #ffffff; opacity: 72%; family: "Space Grotesk" }
+
+        line { from: 868, 286; to: 1072, 286; width: 1; color: #ffffff; opacity: 10% }
+        text "Preset" { at: 868, 304; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
+        text pick(if(glass_preset_i < 0, 6, clamp(glass_preset_i, 0, 5)), "Liquid", "Clear", "Smoked", "Milky", "Mirror", "Crystal", "Custom") { at: 1072, 304; anchor: right center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
+        text "Mode" { at: 868, 332; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
+        text pick(if(glass_on, if(glass_bend, 0, 1), 2), "Lens bend", "Backdrop blur", "Flat") { at: 1072, 332; anchor: right center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
+        text "Mix" { at: 868, 360; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
+        text number(glass_mix, 0, "%") { at: 1072, 360; anchor: right center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
+        text "Frost" { at: 868, 388; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
+        text number(glass_frost, 0, "%") { at: 1072, 388; anchor: right center; size: 13; weight: 700; color: ink; show: not glass_frost_auto; family: "Space Grotesk" }
+        text "Auto" { at: 1072, 388; anchor: right center; size: 13; weight: 700; color: ink; show: glass_frost_auto; family: "Space Grotesk" }
+        text "Glass opacity" { at: 868, 416; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
+        text number(glass_tint, 0, "%") { at: 1072, 416; anchor: right center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
+        text "Colour tint" { at: 868, 444; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
+        text number(glass_color_tint, 0, "%") { at: 1072, 444; anchor: right center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
+
+        line { from: 868, 464; to: 1072, 464; width: 1; color: #ffffff; opacity: 10% }
+        text "QUICK PRESETS" { at: 868, 482; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
+        repeat i in 0..6 {
+            let tx = 868 + mod(i, 2) * 106
+            let ty = 496 + floor(i / 2) * 54
+            let sel = glass_preset_i == i
+            let pcol = if(i == 0, mix(secondary, #ffffff, 0.35), if(i == 1, #d9f2ff, if(i == 2, #26313a, if(i == 3, #e7eff2, if(i == 4, mix(primary, secondary, 0.5), #b9ecff)))))
+            box { from: tx, ty; size: 98, 46; corner: 12; color: mix(cp.card, pcol, 0.16); opacity: 86% }
+            box { from: tx, ty; size: 98, 46; corner: 12; stroke: 1; color: if(sel, cp.mint, #ffffff); opacity: if(sel, 76%, 12% + 12% * rp_pick.$i.hover) }
+            ellipse { at: tx + 18, ty + 23; radius: 8; color: pcol; opacity: 90% }
+            ellipse { at: tx + 18, ty + 23; radius: 8; stroke: 0.8; color: #ffffff; opacity: 38% }
+            text pick(i, "Liquid", "Clear", "Smoked", "Milky", "Mirror", "Crystal") { at: tx + 34, ty + 23; anchor: left center; size: 11; weight: 700; color: if(sel, cp.mint, ink); family: "Space Grotesk" }
+            zone box rp_pick.$i { from: tx, ty; size: 98, 46; corner: 12; cursor: pointer; label: pick(i, "Liquid preset", "Clear preset", "Smoked preset", "Milky preset", "Mirror preset", "Crystal preset") }
+            on press rp_pick.$i { emit ui_sound; emit glass_preset(i) }
+        }
+        text "Tap a recipe to apply instantly." { at: 868, 674; anchor: left center; size: 11; color: faint; opacity: 78%; family: "Space Grotesk" }
+
+        GlassCard(848, 716, 244, 76, 16)
+        text "TIP" { at: 868, 736; anchor: left center; size: 9.5; weight: 700; color: cp.mint; family: "Space Grotesk" }
+        text pick(settings_page,
+            "Frame music reacts to Cava bands around the screen edge.",
+            "Keep Glass on, Bend on and Opacity above 90% for strong blur.",
+            "Bar height and columns shape the compact top chrome.",
+            "Font changes write config.json; restart the shell to apply.",
+            "Hover a wallpaper card to feel the liquid tilt.",
+            "Alerts stay in history; open Notifications for the full stack.",
+            "Spring physics also drive the drawer neck and pop.",
+            "Lock screen preview supports direct drag and toggle.",
+            "Idle steps run in order as time passes.",
+            "Weather city is shared with Center and desktop widget.",
+            "Palette colours follow the current wallpaper.",
+            "Countdown lives on the bottom desktop layer.",
+            "Desktop weather supports simple and detailed layouts.",
+            "Keycast pins to a corner and fades when idle."
+        ) { at: 868, 758; anchor: left top; size: 12; color: faint; width: 204; lines: 2; family: "Space Grotesk" }
+    }
+
     //  ── Right Content Area: Page Title + Description ────────────────────
     group {
         opacity: cp_page_p
@@ -704,7 +791,7 @@ part ConfigPanel {
             "Frame music", "Glass", "Bar & Shell", "Font", "Wallpaper",
             "Notifications", "Motion", "Lock screen", "Idle", "Weather", "Theme & Backdrop",
             "Desktop Countdown", "Desktop Weather", "Keycast OSD"
-        ) { at: 250, 118; anchor: left center; size: 22; weight: 700; color: ink; family: "Space Grotesk" }
+        ) { at: 250, 118; anchor: left center; size: 24; weight: 700; color: ink; family: "Space Grotesk" }
 
         text pick(settings_page,
             "Animated Cava spectrum bars round the desktop screen edges.",
@@ -721,14 +808,14 @@ part ConfigPanel {
             "Bottom-layer anniversary countdown widget, display style and position.",
             "Bottom-layer Chinese weather widget, detailed/simple mode and city setup.",
             "Floating borderless glass keypress display, style, position, size and pin lock."
-        ) { at: 250, 144; anchor: left center; size: 13.5; color: faint; width: 570; lines: 1; family: "Space Grotesk" }
+        ) { at: 250, 144; anchor: left center; size: 14; color: faint; width: 570; lines: 1; family: "Space Grotesk" }
 
         //  ═══════════════════════════════════════════════════════════════
         //  PAGE 0 · FRAME MUSIC (fixed fit inside viewport)
         //  ═══════════════════════════════════════════════════════════════
         group {
             show: settings_page == 0
-            text "SPECTRUM FRAME" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "SPECTRUM FRAME" { at: 250, 178; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
             //  0.1 Enable
             let y0 = 194
@@ -736,7 +823,7 @@ part ConfigPanel {
             CpCard(250, y0, 570, 62)
             text "Frame music" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_en }
             CpLeader(266 + m_nf_en.width + 10, 746, y0 + 20, h0)
-            text "Animated Cava audio spectrum along the desktop screen edges." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Animated Cava audio spectrum along the desktop screen edges." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             CpSwitch(756, y0 + 8, 48, 24, if(music_frame_on, 1, 0), music_frame_knob, cp_notch_switch.hover, cp_notch_switch.pressed, cp.mint, ink, cp.track)
             zone box cp_notch_switch { from: 750, y0 + 4; size: 60, 32; corner: 16; cursor: pointer; label: "Toggle frame music" }
             on press cp_notch_switch { emit ui_sound; toggle music_frame_on }
@@ -750,7 +837,7 @@ part ConfigPanel {
                 CpCard(250, y1, 570, 62)
                 text "Coverage" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_sides }
                 CpLeader(266 + m_nf_sides.width + 10, 594, y1 + 20, h1, d_mf)
-                text "Spread bars across top edge only or all four screen edges." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Spread bars across top edge only or all four screen edges." { at: 266, y1 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpSetPick(604, y1 + 20, 200, 28, 2, music_frame_sides, h1, cp.mint, d_mf)
                 text "Top only" { at: 654, y1 + 20; anchor: center; size: 11.5; weight: 700; color: if(music_frame_sides == 0, cp.mint, faint); family: "Space Grotesk" }
                 text "Four edges" { at: 754, y1 + 20; anchor: center; size: 11.5; weight: 700; color: if(music_frame_sides == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -765,7 +852,7 @@ part ConfigPanel {
                 CpCard(250, y2, 570, 62)
                 text "Sensitivity" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_sens }
                 CpLeader(266 + m_nf_sens.width + 10, cp.sl_x - 10, y2 + 20, hs, d_mf)
-                text "Gain applied to incoming spectrum levels." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Gain applied to incoming spectrum levels." { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpSlider(cp.sl_x, y2 + 20, cp.sl_w, clamp((music_frame_sens - 0.3) / 2.7, 0, 1), hs, cp.mint, d_mf)
                 text number(music_frame_sens, 1, "×") { at: cp.rx, y2 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                 zone box cp_nf_sens_track { from: cp.sl_x - 6, y2 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: music_frame_on; label: "Spectrum sensitivity" }
@@ -778,7 +865,7 @@ part ConfigPanel {
                 CpCard(250, y3, 570, 62)
                 text "Bar height" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_hgt }
                 CpLeader(266 + m_nf_hgt.width + 10, cp.sl_x - 10, y3 + 20, hh, d_mf)
-                text "Maximum inward reach from each monitor edge." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Maximum inward reach from each monitor edge." { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpSlider(cp.sl_x, y3 + 20, cp.sl_w, clamp((music_frame_hgt - 10) / 110, 0, 1), hh, cp.mint, d_mf)
                 text number(music_frame_hgt, 0, " px") { at: cp.rx, y3 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                 zone box cp_nf_hgt_track { from: cp.sl_x - 6, y3 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: music_frame_on; label: "Bar height" }
@@ -791,7 +878,7 @@ part ConfigPanel {
                 CpCard(250, y4, 570, 62)
                 text "Liquid blend" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_bl }
                 CpLeader(266 + m_nf_bl.width + 10, cp.sl_x - 10, y4 + 20, hb, d_mf)
-                text "Melt neighbouring columns together at the corners." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Melt neighbouring columns together at the corners." { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpSlider(cp.sl_x, y4 + 20, cp.sl_w, clamp(music_frame_blend / 100, 0, 1), hb, cp.mint, d_mf)
                 text number(music_frame_blend, 0, "%") { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                 zone box cp_nf_bl_track { from: cp.sl_x - 6, y4 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: music_frame_on; label: "Liquid blend" }
@@ -805,7 +892,7 @@ part ConfigPanel {
                 CpCard(250, y5, 570, 62)
                 text "Columns" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_cols }
                 CpLeader(266 + m_nf_cols.width + 10, 566, y5 + 20, hc, d_mf)
-                text "Bar count along every edge." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Bar count along every edge." { at: 266, y5 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpSetPick(576, y5 + 20, 228, 28, 4, col_idx, hc, cp.mint, d_mf)
                 text "6"  { at: 604.5, y5 + 20; anchor: center; size: 12; weight: 700; color: if(col_idx == 0, cp.mint, faint); family: "Space Grotesk" }
                 text "12" { at: 661.5, y5 + 20; anchor: center; size: 12; weight: 700; color: if(col_idx == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -842,7 +929,8 @@ part ConfigPanel {
                 group {
                     move: 0, -gl.off
                     let d_gl = if(glass_on, 0, 1)
-                    text "OPTICAL GLASS" { at: 250, 184; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "OPTICAL GLASS" { at: 250, 184; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, 0.35); family: "Space Grotesk" }
+                    line { from: 250, 192; to: 820, 192; width: 1; color: #ffffff; opacity: 8% }
 
                     //  1.1 Glass master switch
                     let y0 = 200
@@ -850,7 +938,7 @@ part ConfigPanel {
                     CpCard(250, y0, 570, 62)
                     text "Liquid glass" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_en }
                     CpLeader(266 + m_gl_en.width + 10, 746, y0 + 20, h0)
-                    text "Backdrop blur and optical lens surface across panels." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Backdrop blur and optical lens surface across panels." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y0 + 8, 48, 24, if(glass_on, 1, 0), glass_knob, cp_glass_switch.hover, cp_glass_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_glass_switch { from: 750, y0 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y0 + 20) - gl.off > 176 and (y0 + 20) - gl.off < 784; label: "Toggle glass" }
                     on scroll cp_glass_switch { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
@@ -859,34 +947,44 @@ part ConfigPanel {
                     group {
                         opacity: if(glass_on, 1, 0.42)
 
-                        //  1.2 Material Presets (`glass_preset_i` 0..4, or -1 custom)
+                        //  1.2 Material Presets (`glass_preset_i` 0..5, or -1 custom)
                         let y_pre = 268
-                        let h_pre = max(max(cp_gp0.hover, cp_gp1.hover), max(cp_gp2.hover, max(cp_gp3.hover, cp_gp4.hover)))
+                        let h_pre = max(max(cp_gp0.hover, cp_gp1.hover), max(cp_gp2.hover, max(cp_gp3.hover, max(cp_gp4.hover, cp_gp5.hover))))
                         CpCard(250, y_pre, 570, 62)
                         text "Material presets" { at: 266, y_pre + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_pre }
                         CpLeader(266 + m_th_pre.width + 10, 444, y_pre + 20, h_pre, d_gl)
-                        text "One-click glass recipes (Liquid, Clear, Smoked, Milky, Mirror)." { at: 266, y_pre + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
-                        CpSetPick(454, y_pre + 20, 350, 28, 5, glass_preset_i, h_pre, cp.mint, d_gl)
-                        text "Liquid" { at: 489, y_pre + 20; anchor: center; size: 11.5; weight: 700; color: if(glass_preset_i == 0, cp.mint, faint); family: "Space Grotesk" }
-                        text "Clear"  { at: 559, y_pre + 20; anchor: center; size: 11.5; weight: 700; color: if(glass_preset_i == 1, cp.mint, faint); family: "Space Grotesk" }
-                        text "Smoked" { at: 629, y_pre + 20; anchor: center; size: 11.5; weight: 700; color: if(glass_preset_i == 2, cp.mint, faint); family: "Space Grotesk" }
-                        text "Milky"  { at: 699, y_pre + 20; anchor: center; size: 11.5; weight: 700; color: if(glass_preset_i == 3, cp.mint, faint); family: "Space Grotesk" }
-                        text "Mirror" { at: 769, y_pre + 20; anchor: center; size: 11.5; weight: 700; color: if(glass_preset_i == 4, cp.mint, faint); family: "Space Grotesk" }
-                        zone box cp_gp0 { from: 454, y_pre + 6; size: 70, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Liquid preset" }
-                        zone box cp_gp1 { from: 524, y_pre + 6; size: 70, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Clear preset" }
-                        zone box cp_gp2 { from: 594, y_pre + 6; size: 70, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Smoked preset" }
-                        zone box cp_gp3 { from: 664, y_pre + 6; size: 70, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Milky preset" }
-                        zone box cp_gp4 { from: 734, y_pre + 6; size: 70, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Mirror preset" }
+                        text "Quick recipes from soft liquid to clear crystal." { at: 266, y_pre + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
+                        repeat p in 0..6 {
+                            let px = 454 + p * 58.333
+                            let psel = glass_preset_i == p
+                            let pcol = if(p == 0, mix(secondary, #ffffff, 0.35), if(p == 1, #d9f2ff, if(p == 2, #26313a, if(p == 3, #e7eff2, if(p == 4, mix(primary, secondary, 0.5), #b9ecff)))))
+                            box { from: px, y_pre + 6; size: 58.333, 28; corner: 14; color: mix(cp.card, pcol, 0.30); opacity: if(psel, 94%, 76%) }
+                            box { from: px, y_pre + 6; size: 58.333, 28; corner: 14; stroke: 1; color: if(psel, cp.mint, #ffffff); opacity: if(psel, 82%, 14%) }
+                        }
+                        text "Liquid"  { at: 483.17, y_pre + 20; anchor: center; size: 11; weight: 700; color: if(glass_preset_i == 0, cp.mint, ink); family: "Space Grotesk" }
+                        text "Clear"   { at: 541.50, y_pre + 20; anchor: center; size: 11; weight: 700; color: if(glass_preset_i == 1, cp.mint, ink); family: "Space Grotesk" }
+                        text "Smoked"  { at: 599.83, y_pre + 20; anchor: center; size: 11; weight: 700; color: if(glass_preset_i == 2, cp.mint, ink); family: "Space Grotesk" }
+                        text "Milky"   { at: 658.17, y_pre + 20; anchor: center; size: 11; weight: 700; color: if(glass_preset_i == 3, cp.mint, ink); family: "Space Grotesk" }
+                        text "Mirror"  { at: 716.50, y_pre + 20; anchor: center; size: 11; weight: 700; color: if(glass_preset_i == 4, cp.mint, ink); family: "Space Grotesk" }
+                        text "Crystal" { at: 774.83, y_pre + 20; anchor: center; size: 11; weight: 700; color: if(glass_preset_i == 5, cp.mint, ink); family: "Space Grotesk" }
+                        zone box cp_gp0 { from: 454, y_pre + 6; size: 58.333, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Liquid preset" }
+                        zone box cp_gp1 { from: 512.333, y_pre + 6; size: 58.333, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Clear preset" }
+                        zone box cp_gp2 { from: 570.666, y_pre + 6; size: 58.333, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Smoked preset" }
+                        zone box cp_gp3 { from: 628.999, y_pre + 6; size: 58.333, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Milky preset" }
+                        zone box cp_gp4 { from: 687.332, y_pre + 6; size: 58.333, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Mirror preset" }
+                        zone box cp_gp5 { from: 745.665, y_pre + 6; size: 58.335, 28; corner: 14; cursor: pointer; active: glass_on and (y_pre + 20) - gl.off > 176 and (y_pre + 20) - gl.off < 784; label: "Crystal preset" }
                         on scroll cp_gp0 { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on scroll cp_gp1 { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on scroll cp_gp2 { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on scroll cp_gp3 { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on scroll cp_gp4 { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
+                        on scroll cp_gp5 { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on press cp_gp0 { emit ui_sound; emit glass_preset(0) }
                         on press cp_gp1 { emit ui_sound; emit glass_preset(1) }
                         on press cp_gp2 { emit ui_sound; emit glass_preset(2) }
                         on press cp_gp3 { emit ui_sound; emit glass_preset(3) }
                         on press cp_gp4 { emit ui_sound; emit glass_preset(4) }
+                        on press cp_gp5 { emit ui_sound; emit glass_preset(5) }
 
                         //  1.3 Mix
                         let y1 = 336
@@ -894,7 +992,7 @@ part ConfigPanel {
                         CpCard(250, y1, 570, 62)
                         text "Mix" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_mix }
                         CpLeader(266 + m_gl_mix.width + 10, cp.sl_x - 10, y1 + 20, h1, d_gl)
-                        text "Blend between solid panel surface and refractive glass." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Blend between solid panel surface and refractive glass." { at: 266, y1 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y1 + 20, cp.sl_w, cp.mix_pct, h1, cp.mint, d_gl)
                         text number(glass_mix, 0, "%") { at: cp.rx, y1 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_mix_track { from: cp.sl_x - 6, y1 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y1 + 20) - gl.off > 176 and (y1 + 20) - gl.off < 784; label: "Glass mix" }
@@ -908,7 +1006,7 @@ part ConfigPanel {
                         CpCard(250, y2, 570, 62)
                         text "Bend backdrop" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_bend }
                         CpLeader(266 + m_gl_bend.width + 10, 746, y2 + 20, h2, d_gl)
-                        text "Curved lens distortion and chromatic dispersion." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Curved lens distortion and chromatic dispersion." { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSwitch(756, y2 + 8, 48, 24, if(glass_bend, 1, 0), bend_knob, cp_bend_switch.hover, cp_bend_switch.pressed, cp.mint, ink, cp.track)
                         zone box cp_bend_switch { from: 750, y2 + 4; size: 60, 32; corner: 16; cursor: pointer; active: glass_on and (y2 + 20) - gl.off > 176 and (y2 + 20) - gl.off < 784; label: "Toggle lens bend" }
                         on scroll cp_bend_switch { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
@@ -920,13 +1018,14 @@ part ConfigPanel {
                         CpCard(250, y3, 570, 62)
                         text "Pointer sheen" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_shine }
                         CpLeader(266 + m_gl_shine.width + 10, 746, y3 + 20, h3, d_gl)
-                        text "Soft light catching bevels near the cursor." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Soft light catching bevels near the cursor." { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSwitch(756, y3 + 8, 48, 24, if(glass_shine, 1, 0), shine_knob, cp_shine_switch.hover, cp_shine_switch.pressed, cp.mint, ink, cp.track)
                         zone box cp_shine_switch { from: 750, y3 + 4; size: 60, 32; corner: 16; cursor: pointer; active: glass_on and (y3 + 20) - gl.off > 176 and (y3 + 20) - gl.off < 784; label: "Toggle pointer sheen" }
                         on scroll cp_shine_switch { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on press cp_shine_switch { emit ui_sound; toggle glass_shine }
 
-                        text "TINT & TRANSLUCENCY" { at: 250, 554; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                        text "TINT & TRANSLUCENCY" { at: 250, 554; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, 0.35); family: "Space Grotesk" }
+                        line { from: 250, 562; to: 820, 562; width: 1; color: #ffffff; opacity: 8% }
 
                         //  1.6 Frost (with Auto toggle chip on same card header)
                         let y4 = 570
@@ -940,7 +1039,7 @@ part ConfigPanel {
                         zone box cp_frost_auto { from: 476, y4 + 8; size: 46, 24; corner: 12; cursor: pointer; active: glass_on and (y4 + 20) - gl.off > 176 and (y4 + 20) - gl.off < 784; label: "Auto frost" }
                         on scroll cp_frost_auto { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
                         on press cp_frost_auto { emit ui_sound; toggle glass_frost_auto }
-                        text "Backdrop blur radius behind panels." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Backdrop blur radius behind panels." { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y4 + 20, cp.sl_w, cp.frost_pct, h4, cp.mint, d_fr)
                         text "Auto" { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; show: glass_frost_auto; family: "Space Grotesk" }
                         text number(glass_frost, 0, "%") { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; show: not glass_frost_auto; family: "Space Grotesk" }
@@ -953,9 +1052,9 @@ part ConfigPanel {
                         let y5 = 638
                         let h5 = max(cp_tint_track.hover, cp_tint_track.pressed)
                         CpCard(250, y5, 570, 62)
-                        text "Opacity" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_opac }
+                        text "Glass opacity" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_opac }
                         CpLeader(266 + m_gl_opac.width + 10, cp.sl_x - 10, y5 + 20, h5, d_gl)
-                        text "Surface opacity floor (clamped above 20% for legibility)." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Lens coverage; below 90% the sharp backdrop shows through." { at: 266, y5 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y5 + 20, cp.sl_w, glass_tint / 100, h5, cp.mint, d_gl, 0.20)
                         text number(glass_tint, 0, "%") { at: cp.rx, y5 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_tint_track { from: cp.sl_x - 6, y5 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y5 + 20) - gl.off > 176 and (y5 + 20) - gl.off < 784; label: "Glass opacity" }
@@ -969,7 +1068,7 @@ part ConfigPanel {
                         CpCard(250, y_smk, 570, 62)
                         text "Smoke" { at: 266, y_smk + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_smk }
                         CpLeader(266 + m_th_smk.width + 10, cp.sl_x - 10, y_smk + 20, h_smk, d_gl)
-                        text "Neutral obsidian tint dampening bright wallpapers." { at: 266, y_smk + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Neutral obsidian tint dampening bright wallpapers." { at: 266, y_smk + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_smk + 20, cp.sl_w, cp.smoke_pct, h_smk, cp.mint, d_gl)
                         text number(glass_smoke * 100, 0, "%") { at: cp.rx, y_smk + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_smoke_track { from: cp.sl_x - 6, y_smk + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_smk + 20) - gl.off > 176 and (y_smk + 20) - gl.off < 784; label: "Glass smoke" }
@@ -983,7 +1082,7 @@ part ConfigPanel {
                         CpCard(250, y_mlk, 570, 62)
                         text "Milky haze" { at: 266, y_mlk + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_milk }
                         CpLeader(266 + m_gl_milk.width + 10, cp.sl_x - 10, y_mlk + 20, h_mlk, d_gl)
-                        text "Scatter light inside the glass like etched acrylic." { at: 266, y_mlk + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Scatter light inside the glass like etched acrylic." { at: 266, y_mlk + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_mlk + 20, cp.sl_w, cp.milk_pct, h_mlk, cp.mint, d_gl)
                         text number(glass_milk * 100, 0, "%") { at: cp.rx, y_mlk + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_milk_track { from: cp.sl_x - 6, y_mlk + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_mlk + 20) - gl.off > 176 and (y_mlk + 20) - gl.off < 784; label: "Milky haze" }
@@ -997,7 +1096,7 @@ part ConfigPanel {
                         CpCard(250, y_ct, 570, 62)
                         text "Colour tint" { at: 266, y_ct + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_ctint }
                         CpLeader(266 + m_gl_ctint.width + 10, cp.sl_x - 10, y_ct + 20, h_ct, d_gl)
-                        text "Wallpaper tint mixed through the glass body." { at: 266, y_ct + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Wallpaper tint mixed through the glass body." { at: 266, y_ct + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_ct + 20, cp.sl_w, cp.color_tint_pct, h_ct, cp.mint, d_gl)
                         text number(glass_color_tint, 0, "%") { at: cp.rx, y_ct + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_color_tint_track { from: cp.sl_x - 6, y_ct + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_ct + 20) - gl.off > 176 and (y_ct + 20) - gl.off < 784; label: "Glass colour tint" }
@@ -1005,7 +1104,8 @@ part ConfigPanel {
                         on press cp_color_tint_track { glass_preset_i = -1; glass_color_tint = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 100), 0, 100) }
                         on drag  cp_color_tint_track { glass_preset_i = -1; glass_color_tint = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 100), 0, 100) }
 
-                        text "LENS OPTICS" { at: 250, 924; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                        text "LENS OPTICS" { at: 250, 924; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, 0.35); family: "Space Grotesk" }
+                        line { from: 250, 932; to: 820, 932; width: 1; color: #ffffff; opacity: 8% }
 
                         //  1.11..1.13 Lens optics (dimmed additionally when Bend is off)
                         let d_lens = if(glass_on and glass_bend, 0, 1)
@@ -1017,7 +1117,7 @@ part ConfigPanel {
                             CpCard(250, y8, 570, 62)
                             text "Refraction" { at: 266, y8 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_refr }
                             CpLeader(266 + m_gl_refr.width + 10, cp.sl_x - 10, y8 + 20, h8, d_lens)
-                            text "Bending index of light entering the glass slab." { at: 266, y8 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                            text "Bending index of light entering the glass slab." { at: 266, y8 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                             CpSlider(cp.sl_x, y8 + 20, cp.sl_w, cp.refr_pct, h8, cp.mint, d_lens)
                             text number(glass_refr, 2, "×") { at: cp.rx, y8 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                             zone box cp_refr_track { from: cp.sl_x - 6, y8 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and glass_bend and (y8 + 20) - gl.off > 176 and (y8 + 20) - gl.off < 784; label: "Refraction" }
@@ -1030,7 +1130,7 @@ part ConfigPanel {
                             CpCard(250, y9, 570, 62)
                             text "Dispersion" { at: 266, y9 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_disp }
                             CpLeader(266 + m_gl_disp.width + 10, cp.sl_x - 10, y9 + 20, h9, d_lens)
-                            text "Prismatic RGB separation near sloped edges." { at: 266, y9 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                            text "Prismatic RGB separation near sloped edges." { at: 266, y9 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                             CpSlider(cp.sl_x, y9 + 20, cp.sl_w, cp.disp_pct, h9, cp.mint, d_lens)
                             text number(glass_disp, 2, "×") { at: cp.rx, y9 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                             zone box cp_disp_track { from: cp.sl_x - 6, y9 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and glass_bend and (y9 + 20) - gl.off > 176 and (y9 + 20) - gl.off < 784; label: "Dispersion" }
@@ -1043,7 +1143,7 @@ part ConfigPanel {
                             CpCard(250, y10, 570, 62)
                             text "Dome curvature" { at: 266, y10 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_dome }
                             CpLeader(266 + m_gl_dome.width + 10, cp.sl_x - 10, y10 + 20, h10, d_lens)
-                            text "Convex (+1) or concave (-1) surface profile." { at: 266, y10 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                            text "Convex (+1) or concave (-1) surface profile." { at: 266, y10 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                             CpSlider(cp.sl_x, y10 + 20, cp.sl_w, cp.dome_pct, h10, cp.mint, d_lens)
                             text number(glass_dome, 2, "") { at: cp.rx, y10 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                             zone box cp_dome_track { from: cp.sl_x - 6, y10 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and glass_bend and (y10 + 20) - gl.off > 176 and (y10 + 20) - gl.off < 784; label: "Dome curvature" }
@@ -1052,7 +1152,8 @@ part ConfigPanel {
                             on drag  cp_dome_track { glass_preset_i = -1; glass_dome = clamp(round(((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 2 - 1) * 20) / 20, -1, 1) }
                         }
 
-                        text "RIM & FINISH" { at: 250, 1158; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                        text "RIM & FINISH" { at: 250, 1158; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, 0.35); family: "Space Grotesk" }
+                        line { from: 250, 1166; to: 820, 1166; width: 1; color: #ffffff; opacity: 8% }
 
                         //  1.14 Edge rim
                         let y_ed = 1174
@@ -1060,7 +1161,7 @@ part ConfigPanel {
                         CpCard(250, y_ed, 570, 62)
                         text "Edge highlight" { at: 266, y_ed + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_edge }
                         CpLeader(266 + m_gl_edge.width + 10, cp.sl_x - 10, y_ed + 20, h_ed, d_gl)
-                        text "Specular bevel strength around glass perimeters." { at: 266, y_ed + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Specular bevel strength around glass perimeters." { at: 266, y_ed + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_ed + 20, cp.sl_w, cp.edge_pct, h_ed, cp.mint, d_gl)
                         text number(glass_edge, 0, "%") { at: cp.rx, y_ed + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_edge_track { from: cp.sl_x - 6, y_ed + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_ed + 20) - gl.off > 176 and (y_ed + 20) - gl.off < 784; label: "Edge highlight" }
@@ -1074,7 +1175,7 @@ part ConfigPanel {
                         CpCard(250, y_bd, 570, 62)
                         text "Glass border" { at: 266, y_bd + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_brd }
                         CpLeader(266 + m_th_brd.width + 10, cp.sl_x - 10, y_bd + 20, h_bd, d_gl)
-                        text "Thin specular line traced along outer glass frames." { at: 266, y_bd + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Thin specular line traced along outer glass frames." { at: 266, y_bd + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_bd + 20, cp.sl_w, cp.border_pct, h_bd, cp.mint, d_gl)
                         text number(glass_border, 0, "%") { at: cp.rx, y_bd + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_border_track { from: cp.sl_x - 6, y_bd + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_bd + 20) - gl.off > 176 and (y_bd + 20) - gl.off < 784; label: "Glass border" }
@@ -1088,7 +1189,7 @@ part ConfigPanel {
                         CpCard(250, y_vv, 570, 62)
                         text "Vividness" { at: 266, y_vv + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_viv }
                         CpLeader(266 + m_th_viv.width + 10, cp.sl_x - 10, y_vv + 20, h_vv, d_gl)
-                        text "Chroma boost of blurred colours behind the panel." { at: 266, y_vv + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Chroma boost of blurred colours behind the panel." { at: 266, y_vv + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_vv + 20, cp.sl_w, cp.vivid_pct, h_vv, cp.mint, d_gl)
                         text number(glass_vivid, 2, "×") { at: cp.rx, y_vv + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_vivid_track { from: cp.sl_x - 6, y_vv + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_vv + 20) - gl.off > 176 and (y_vv + 20) - gl.off < 784; label: "Glass vividness" }
@@ -1102,7 +1203,7 @@ part ConfigPanel {
                         CpCard(250, y_mr, 570, 62)
                         text "Mirror" { at: 266, y_mr + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_mir }
                         CpLeader(266 + m_th_mir.width + 10, cp.sl_x - 10, y_mr + 20, h_mr, d_gl)
-                        text "Fresnel edge reflection intensity." { at: 266, y_mr + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Fresnel edge reflection intensity." { at: 266, y_mr + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_mr + 20, cp.sl_w, cp.mirror_pct, h_mr, cp.mint, d_gl)
                         text number(glass_mirror, 2, "×") { at: cp.rx, y_mr + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_mirror_track { from: cp.sl_x - 6, y_mr + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_mr + 20) - gl.off > 176 and (y_mr + 20) - gl.off < 784; label: "Glass mirror" }
@@ -1116,7 +1217,7 @@ part ConfigPanel {
                         CpCard(250, y_hi, 570, 62)
                         text "Highlight" { at: 266, y_hi + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_hi }
                         CpLeader(266 + m_th_hi.width + 10, cp.sl_x - 10, y_hi + 20, h_hi, d_gl)
-                        text "Upper lip sheen across drawer rims." { at: 266, y_hi + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Upper lip sheen across drawer rims." { at: 266, y_hi + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_hi + 20, cp.sl_w, cp.highlight_pct, h_hi, cp.mint, d_gl)
                         text number(glass_highlight, 2, "×") { at: cp.rx, y_hi + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_highlight_track { from: cp.sl_x - 6, y_hi + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_hi + 20) - gl.off > 176 and (y_hi + 20) - gl.off < 784; label: "Glass highlight" }
@@ -1130,7 +1231,7 @@ part ConfigPanel {
                         CpCard(250, y_rp, 570, 62)
                         text "Edge ripple" { at: 266, y_rp + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_rip }
                         CpLeader(266 + m_th_rip.width + 10, cp.sl_x - 10, y_rp + 20, h_rp, d_gl)
-                        text "Subtle distortion travelling around interactive rims." { at: 266, y_rp + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Subtle distortion travelling around interactive rims." { at: 266, y_rp + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_rp + 20, cp.sl_w, cp.ripple_pct, h_rp, cp.mint, d_gl)
                         text number(glass_ripple * 100, 0, "%") { at: cp.rx, y_rp + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_ripple_track { from: cp.sl_x - 6, y_rp + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y_rp + 20) - gl.off > 176 and (y_rp + 20) - gl.off < 784; label: "Edge ripple" }
@@ -1144,7 +1245,7 @@ part ConfigPanel {
                         CpCard(250, y12, 570, 62)
                         text "Drop shadow" { at: 266, y12 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_gl_shad }
                         CpLeader(266 + m_gl_shad.width + 10, cp.sl_x - 10, y12 + 20, h12, d_gl)
-                        text "Depth cast onto desktop windows below drawers." { at: 266, y12 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Depth cast onto desktop windows below drawers." { at: 266, y12 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y12 + 20, cp.sl_w, cp.shadow_pct, h12, cp.mint, d_gl)
                         text number(glass_shadow_amt, 0, "") { at: cp.rx, y12 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_shadow_track { from: cp.sl_x - 6, y12 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: glass_on and (y12 + 20) - gl.off > 176 and (y12 + 20) - gl.off < 784; label: "Drop shadow" }
@@ -1153,7 +1254,8 @@ part ConfigPanel {
                         on drag  cp_shadow_track { glass_preset_i = -1; glass_shadow_amt = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 60), 0, 60) }
                     }
 
-                    text "FRAME COLOUR" { at: 250, 1664; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "FRAME COLOUR" { at: 250, 1664; anchor: left center; size: 11; weight: 700; color: mix(faint, cp.mint, 0.35); family: "Space Grotesk" }
+                    line { from: 250, 1672; to: 820, 1672; width: 1; color: #ffffff; opacity: 8% }
 
                     //  1.21 Notch tint switch
                     let y_nt = 1680
@@ -1161,7 +1263,7 @@ part ConfigPanel {
                     CpCard(250, y_nt, 570, 62)
                     text "Notch colour shift" { at: 266, y_nt + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_tint }
                     CpLeader(266 + m_nf_tint.width + 10, 746, y_nt + 20, h_nt)
-                    text "Tint the top bar and clock pill with wallpaper accent." { at: 266, y_nt + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Tint the top bar and clock pill with wallpaper accent." { at: 266, y_nt + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y_nt + 8, 48, 24, if(notch_tint_on, 1, 0), notch_tint_knob, cp_notch_tint_switch.hover, cp_notch_tint_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_notch_tint_switch { from: 750, y_nt + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_nt + 20) - gl.off > 176 and (y_nt + 20) - gl.off < 784; label: "Toggle notch tint" }
                     on scroll cp_notch_tint_switch { cp_sc_gl_to = clamp(cp_sc_gl_to - wheel * 48, 0, gl.max_s) }
@@ -1176,7 +1278,7 @@ part ConfigPanel {
                         CpCard(250, y_ntd, 570, 62)
                         text "Shift strength" { at: 266, y_ntd + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nf_tdep }
                         CpLeader(266 + m_nf_tdep.width + 10, cp.sl_x - 10, y_ntd + 20, h_ntd, d_nt)
-                        text "How much wallpaper accent is blended into the top frame." { at: 266, y_ntd + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "How much wallpaper accent is blended into the top frame." { at: 266, y_ntd + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y_ntd + 20, cp.sl_w, clamp(notch_tint_depth / 100, 0, 1), h_ntd, cp.mint, d_nt)
                         text number(notch_tint_depth, 0, "%") { at: cp.rx, y_ntd + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_notch_tint_depth_track { from: cp.sl_x - 6, y_ntd + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: notch_tint_on and (y_ntd + 20) - gl.off > 176 and (y_ntd + 20) - gl.off < 784; label: "Notch shift strength" }
@@ -1186,8 +1288,8 @@ part ConfigPanel {
                     }
                 }
 
-                //  Soft shadow fade + bobbing crystal-glass More pill.
-                let gl.cuey = 762 + 2 * sin(cp_clk * 240)
+                //  Soft shadow fade + static crystal-glass More pill.
+                let gl.cuey = 762
                 CpMoreCue(gl.cue, gl.cuey, gl_cue_hit.hover)
                 zone box gl_cue_hit { at: 535, 762; size: 84, 28; corner: 14; cursor: pointer; active: gl.cue > 0.4; label: "Scroll down" }
                 on press gl_cue_hit { emit ui_sound; cp_sc_gl_to = clamp(cp_sc_gl_to + 320, 0, gl.max_s) }
@@ -1220,7 +1322,7 @@ part ConfigPanel {
 
                 group {
                     move: 0, -br.off
-                    text "BAR APPEARANCE" { at: 250, 184; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "BAR APPEARANCE" { at: 250, 184; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y0 = 200
                     let h0 = max(cp_nf_clkh_track.hover, cp_nf_clkh_track.pressed)
@@ -1230,7 +1332,7 @@ part ConfigPanel {
                     CpCard(250, y0, 570, 62)
                     text "Notch height" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_ch }
                     CpLeader(266 + m_br_ch.width + 10, cp.sl_x - 10, y0 + 20, h0)
-                    text "Top bar height (minimum tracks bar font size + 10 px)." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Top bar height (minimum tracks bar font size + 10 px)." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSlider(cp.sl_x, y0 + 20, cp.sl_w, clamp((br_ch_eff - 22) / 74, 0, 1), h0, cp.mint, 0, br_ch_dead)
                     text number(br_ch_eff, 0, " px") { at: cp.rx, y0 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_nf_clkh_track { from: cp.sl_x - 6, y0 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y0 + 20) - br.off > 176 and (y0 + 20) - br.off < 784; label: "Notch height" }
@@ -1243,7 +1345,7 @@ part ConfigPanel {
                     CpCard(250, y_fs, 570, 62)
                     text "Bar font size" { at: 266, y_fs + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_fs }
                     CpLeader(266 + m_br_fs.width + 10, cp.sl_x - 10, y_fs + 20, h_fs)
-                    text "调整顶栏数字、日期、指标圆环及文字大小。" { at: 266, y_fs + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "调整顶栏数字、日期、指标圆环及文字大小。" { at: 266, y_fs + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSlider(cp.sl_x, y_fs + 20, cp.sl_w, clamp((bar_font_size - 12) / 14, 0, 1), h_fs, cp.mint)
                     text number(bar_font_size, 0, " px") { at: cp.rx, y_fs + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_bar_fs_track { from: cp.sl_x - 6, y_fs + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y_fs + 20) - br.off > 176 and (y_fs + 20) - br.off < 784; label: "Bar font size" }
@@ -1256,7 +1358,7 @@ part ConfigPanel {
                     CpCard(250, y_ns, 570, 62)
                     text "Number style" { at: 266, y_ns + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_ns }
                     CpLeader(266 + m_br_ns.width + 10, 522, y_ns + 20, h_ns)
-                    text "顶栏数字与指标使用纯文本或 Vitreus 液态玻璃样式。" { at: 266, y_ns + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "顶栏数字与指标使用纯文本或 Vitreus 液态玻璃样式。" { at: 266, y_ns + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSetPick(532, y_ns + 20, 272, 28, 4, bar_num_style, h_ns, cp.mint)
                     text "Plain"   { at: 566, y_ns + 20; anchor: center; size: 11.5; weight: 700; color: if(bar_num_style == 0, cp.mint, faint); family: "Space Grotesk" }
                     text "Glass"   { at: 634, y_ns + 20; anchor: center; size: 11.5; weight: 700; color: if(bar_num_style == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -1280,7 +1382,7 @@ part ConfigPanel {
                     CpCard(250, y_nw, 570, 62)
                     text "Glass stroke" { at: 266, y_nw + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_nw }
                     CpLeader(266 + m_br_nw.width + 10, cp.sl_x - 10, y_nw + 20, h_nw)
-                    text "调整液态玻璃数字笔画与指标圆环粗细。" { at: 266, y_nw + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "调整液态玻璃数字笔画与指标圆环粗细。" { at: 266, y_nw + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSlider(cp.sl_x, y_nw + 20, cp.sl_w, clamp((bar_num_weight - 70) / 75, 0, 1), h_nw, cp.mint)
                     text number(bar_num_weight, 0, "%") { at: cp.rx, y_nw + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_bar_nw_track { from: cp.sl_x - 6, y_nw + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y_nw + 20) - br.off > 176 and (y_nw + 20) - br.off < 784; label: "Glass stroke weight" }
@@ -1288,14 +1390,14 @@ part ConfigPanel {
                     on press cp_bar_nw_track { bar_num_weight = clamp(round(70 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 75), 70, 145) }
                     on drag  cp_bar_nw_track { bar_num_weight = clamp(round(70 + (pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 75), 70, 145) }
 
-                    text "BAR DATE & TIME" { at: 250, 486; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "BAR DATE & TIME" { at: 250, 486; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y2 = 502
                     let h2 = max(cp_bar_date_switch.hover, cp_bar_date_switch.pressed)
                     CpCard(250, y2, 570, 62)
                     text "Gregorian date" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_date }
                     CpLeader(266 + m_br_date.width + 10, 746, y2 + 20, h2)
-                    text "显示公历日期（月日）。" { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "显示公历日期（月日）。" { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y2 + 8, 48, 24, if(bar_show_date, 1, 0), bar_date_knob, cp_bar_date_switch.hover, cp_bar_date_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_date_switch { from: 750, y2 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y2 + 20) - br.off > 176 and (y2 + 20) - br.off < 784; label: "Toggle date" }
                     on scroll cp_bar_date_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1306,7 +1408,7 @@ part ConfigPanel {
                     CpCard(250, y3, 570, 62)
                     text "Lunar date" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_lunar }
                     CpLeader(266 + m_br_lunar.width + 10, 746, y3 + 20, h3)
-                    text "显示农历与节气日期。" { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "显示农历与节气日期。" { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y3 + 8, 48, 24, if(bar_show_lunar, 1, 0), bar_lunar_knob, cp_bar_lunar_switch.hover, cp_bar_lunar_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_lunar_switch { from: 750, y3 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y3 + 20) - br.off > 176 and (y3 + 20) - br.off < 784; label: "Toggle lunar date" }
                     on scroll cp_bar_lunar_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1317,7 +1419,7 @@ part ConfigPanel {
                     CpCard(250, y4, 570, 62)
                     text "Weekday" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_week }
                     CpLeader(266 + m_br_week.width + 10, 746, y4 + 20, h4)
-                    text "显示当前星期几。" { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "显示当前星期几。" { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y4 + 8, 48, 24, if(bar_show_weekday, 1, 0), bar_weekday_knob, cp_bar_weekday_switch.hover, cp_bar_weekday_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_weekday_switch { from: 750, y4 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y4 + 20) - br.off > 176 and (y4 + 20) - br.off < 784; label: "Toggle weekday" }
                     on scroll cp_bar_weekday_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1328,13 +1430,13 @@ part ConfigPanel {
                     CpCard(250, y5, 570, 62)
                     text "Seconds" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_secs }
                     CpLeader(266 + m_br_secs.width + 10, 746, y5 + 20, h5)
-                    text "显示时间秒数，关闭可减少静息刷新。" { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "显示时间秒数，关闭可减少静息刷新。" { at: 266, y5 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y5 + 8, 48, 24, if(bar_show_secs, 1, 0), bar_sec_knob, cp_bar_sec_switch.hover, cp_bar_sec_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_sec_switch { from: 750, y5 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y5 + 20) - br.off > 176 and (y5 + 20) - br.off < 784; label: "Toggle seconds" }
                     on scroll cp_bar_sec_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
                     on press cp_bar_sec_switch { emit ui_sound; toggle bar_show_secs }
 
-                    text "BAR WIDGETS" { at: 250, 788; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "BAR WIDGETS" { at: 250, 788; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y_ord = 804
                     CpCard(250, y_ord, 570, 112)
@@ -1373,7 +1475,7 @@ part ConfigPanel {
                     CpCard(250, y_cpu, 570, 62)
                     text "CPU monitor" { at: 266, y_cpu + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_cpu }
                     CpLeader(266 + m_br_cpu.width + 10, 746, y_cpu + 20, h_cpu)
-                    text "在顶栏显示 CPU 占用液态流体胶囊与数值。" { at: 266, y_cpu + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示 CPU 占用液态流体胶囊与数值。" { at: 266, y_cpu + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_cpu + 8, 48, 24, if(bar_show_cpu, 1, 0), bar_cpu_knob, cp_bar_cpu_switch.hover, cp_bar_cpu_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_cpu_switch { from: 750, y_cpu + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_cpu + 20) - br.off > 176 and (y_cpu + 20) - br.off < 784; label: "Toggle CPU monitor" }
                     on scroll cp_bar_cpu_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1384,7 +1486,7 @@ part ConfigPanel {
                     CpCard(250, y_mem, 570, 62)
                     text "Memory monitor" { at: 266, y_mem + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_mem }
                     CpLeader(266 + m_br_mem.width + 10, 746, y_mem + 20, h_mem)
-                    text "在顶栏显示内存占用液态流体胶囊与数值。" { at: 266, y_mem + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示内存占用液态流体胶囊与数值。" { at: 266, y_mem + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_mem + 8, 48, 24, if(bar_show_mem, 1, 0), bar_mem_knob, cp_bar_mem_switch.hover, cp_bar_mem_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_mem_switch { from: 750, y_mem + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_mem + 20) - br.off > 176 and (y_mem + 20) - br.off < 784; label: "Toggle memory monitor" }
                     on scroll cp_bar_mem_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1395,7 +1497,7 @@ part ConfigPanel {
                     CpCard(250, y_gpu, 570, 62)
                     text "GPU monitor" { at: 266, y_gpu + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_gpu }
                     CpLeader(266 + m_br_gpu.width + 10, 746, y_gpu + 20, h_gpu)
-                    text "在顶栏显示 GPU 占用玻璃圆环与数值。" { at: 266, y_gpu + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示 GPU 占用玻璃圆环与数值。" { at: 266, y_gpu + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_gpu + 8, 48, 24, if(bar_show_gpu, 1, 0), bar_gpu_knob, cp_bar_gpu_switch.hover, cp_bar_gpu_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_gpu_switch { from: 750, y_gpu + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_gpu + 20) - br.off > 176 and (y_gpu + 20) - br.off < 784; label: "Toggle GPU monitor" }
                     on scroll cp_bar_gpu_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1406,7 +1508,7 @@ part ConfigPanel {
                     CpCard(250, y_net, 570, 62)
                     text "Network speed" { at: 266, y_net + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_net }
                     CpLeader(266 + m_br_net.width + 10, 746, y_net + 20, h_net)
-                    text "在顶栏显示实时网络上传与下载速度。" { at: 266, y_net + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示实时网络上传与下载速度。" { at: 266, y_net + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_net + 8, 48, 24, if(bar_show_net, 1, 0), bar_net_knob, cp_bar_net_switch.hover, cp_bar_net_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_net_switch { from: 750, y_net + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_net + 20) - br.off > 176 and (y_net + 20) - br.off < 784; label: "Toggle network monitor" }
                     on scroll cp_bar_net_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1417,7 +1519,7 @@ part ConfigPanel {
                     CpCard(250, y_cd, 570, 62)
                     text "Countdown" { at: 266, y_cd + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_cd }
                     CpLeader(266 + m_br_cd.width + 10, 746, y_cd + 20, h_cd)
-                    text "在顶栏中间显示最近的倒计时日（如 恬恬3天）。" { at: 266, y_cd + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏中间显示最近的倒计时日（如 恬恬3天）。" { at: 266, y_cd + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_cd + 8, 48, 24, if(bar_show_countdown, 1, 0), bar_cd_knob, cp_bar_cd_switch.hover, cp_bar_cd_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_cd_switch { from: 750, y_cd + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_cd + 20) - br.off > 176 and (y_cd + 20) - br.off < 784; label: "Toggle bar countdown" }
                     on scroll cp_bar_cd_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
@@ -1428,27 +1530,27 @@ part ConfigPanel {
                     CpCard(250, y_todo, 570, 62)
                     text "Todo counter" { at: 266, y_todo + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_todo }
                     CpLeader(266 + m_br_todo.width + 10, 746, y_todo + 20, h_todo)
-                    text "在顶栏显示未完成待办总数，点击展开待办面板。" { at: 266, y_todo + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                    text "在顶栏显示未完成待办总数，点击展开待办面板。" { at: 266, y_todo + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                     CpSwitch(756, y_todo + 8, 48, 24, if(bar_show_todo, 1, 0), bar_todo_knob, cp_bar_todo_switch.hover, cp_bar_todo_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_bar_todo_switch { from: 750, y_todo + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y_todo + 20) - br.off > 176 and (y_todo + 20) - br.off < 784; label: "Toggle bar todo counter" }
                     on scroll cp_bar_todo_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
                     on press cp_bar_todo_switch { emit ui_sound; toggle bar_show_todo }
 
-                    text "SHELL FEEDBACK" { at: 250, 1346; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "SHELL FEEDBACK" { at: 250, 1346; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y6 = 1362
                     let h6 = max(cp_snd_switch.hover, cp_snd_switch.pressed)
                     CpCard(250, y6, 570, 62)
                     text "Panel sound" { at: 266, y6 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_snd }
                     CpLeader(266 + m_br_snd.width + 10, 746, y6 + 20, h6)
-                    text "Subtle click feedback when pressing controls and tabs." { at: 266, y6 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Subtle click feedback when pressing controls and tabs." { at: 266, y6 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y6 + 8, 48, 24, if(snd_on, 1, 0), snd_knob, cp_snd_switch.hover, cp_snd_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_snd_switch { from: 750, y6 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y6 + 20) - br.off > 176 and (y6 + 20) - br.off < 784; label: "Toggle sound" }
                     on scroll cp_snd_switch { cp_sc_br_to = clamp(cp_sc_br_to - wheel * 48, 0, br.max_s) }
                     on press cp_snd_switch { emit ui_sound; toggle snd_on }
                 }
 
-                let br.cuey = 762 + 2 * sin(cp_clk * 240)
+                let br.cuey = 762
                 CpMoreCue(br.cue, br.cuey, br_cue_hit.hover)
                 zone box br_cue_hit { at: 535, 762; size: 84, 28; corner: 14; cursor: pointer; active: br.cue > 0.4; label: "Scroll down" }
                 on press br_cue_hit { emit ui_sound; cp_sc_br_to = clamp(cp_sc_br_to + 320, 0, br.max_s) }
@@ -1472,7 +1574,7 @@ part ConfigPanel {
             text "SELECTED" { at: 484, 192; anchor: left center; size: 10; weight: 700; color: faint; family: "Space Grotesk" }
             text font_choice { at: 484, 212; anchor: left center; size: 15.5; weight: 700; color: cp.mint; width: 238; lines: 1; family: "Space Grotesk" }
             CpPill(734, 194, 72, 28, 1, cp_font_apply.hover, cp.mint, ink)
-            text "Save" { at: 770, 208; anchor: center; size: 13.5; weight: 700; color: cp.mint; family: "Space Grotesk" }
+            text "Save" { at: 770, 208; anchor: center; size: 14; weight: 700; color: cp.mint; family: "Space Grotesk" }
             zone box cp_font_apply { from: 734, 194; size: 72, 28; corner: 14; cursor: pointer; label: "Save font choice" }
             on press cp_font_apply { emit ui_sound; emit font_apply }
 
@@ -1483,7 +1585,7 @@ part ConfigPanel {
             GlassWell(250, 280, 570, 38, 12)
             ellipse { at: 270, 298; radius: 6; stroke: 1.5; color: faint }
             line { from: 274.5, 302.5; to: 279, 307; width: 1.5; color: faint }
-            input font_query { at: 290, 290; width: 512; size: 15; color: ink; family: "Space Grotesk"; placeholder: "Search installed fonts…" }
+            input font_query { at: 290, 290; width: 512; size: 15; color: ink; family: "Space Grotesk"; placeholder: "Search installed fonts…"; caret: block }
 
             column font_list {
                 at: 250, 330
@@ -1510,7 +1612,7 @@ part ConfigPanel {
 
             //  Header bar: folder path, count, true Random die button, Refresh.
             CpCard(250, 174, 570, 52)
-            text wallpaper_dir { at: 266, 192; anchor: left center; size: 12.5; weight: 600; color: faint; width: 320; lines: 1; family: "Space Grotesk" }
+            text wallpaper_dir { at: 266, 192; anchor: left center; size: 13; weight: 600; color: faint; width: 320; lines: 1; family: "Space Grotesk" }
             text wall_count { at: 266, 210; anchor: left center; size: 12; weight: 600; color: cp.mint; width: 300; lines: 1; family: "Space Grotesk" }
 
             //  Random button with rotating 3-pip die badge.
@@ -1523,12 +1625,12 @@ part ConfigPanel {
                 ellipse { at: 602, 200; radius: 1.1; color: cp.mint }
                 ellipse { at: 605, 203; radius: 1.1; color: cp.mint }
             }
-            text "Random" { at: 648, 200; anchor: center; size: 12.5; weight: 700; color: cp.mint; family: "Space Grotesk" }
+            text "Random" { at: 648, 200; anchor: center; size: 13; weight: 700; color: cp.mint; family: "Space Grotesk" }
             zone box wp_random_pick { from: 584, 186; size: 108, 28; corner: 14; cursor: pointer; label: "Apply random wallpaper" }
             on press wp_random_pick { emit ui_sound; cp_die_n = cp_die_n + 1; emit wall_random }
 
             CpPill(700, 186, 104, 28, 0, wp_refresh.hover, cp.mint, ink)
-            text "Refresh" { at: 752, 200; anchor: center; size: 12.5; weight: 700; color: ink; family: "Space Grotesk" }
+            text "Refresh" { at: 752, 200; anchor: center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
             zone box wp_refresh { from: 700, 186; size: 104, 28; corner: 14; cursor: pointer; label: "Rescan wallpaper folder" }
             on press wp_refresh { emit ui_sound; emit wall_refresh }
 
@@ -1555,7 +1657,7 @@ part ConfigPanel {
                         box { from: wx, wy; size: 180, 114; corner: 12; stroke: if(wp_rows.$k.cur, 1.8, 1); color: if(wp_rows.$k.cur, cp.mint, #ffffff); opacity: if(wp_rows.$k.cur, 95%, 18% + 32% * wp_row.$k.hover) }
                         box { at: wx + 162, wy + 16; size: 18, 18; corner: 9; color: cp.mint; show: wp_rows.$k.cur }
                         path { at: wx + 162, wy + 16; stroke: 1.8; color: #051116; move -3.5, 0.5; line -1, 3; line 4, -2.5; show: wp_rows.$k.cur }
-                        text wp_rows.$k.name { at: wcx, wy + 105; anchor: center; size: 10.5; weight: 600; color: if(wp_rows.$k.cur, cp.mint, faint); width: 164; lines: 1; family: "Space Grotesk" }
+                        text wp_rows.$k.name { at: wcx, wy + 105; anchor: center; size: 11; weight: 600; color: if(wp_rows.$k.cur, cp.mint, faint); width: 164; lines: 1; family: "Space Grotesk" }
                     }
                     zone box wp_row.$k { from: wx, wy; size: 180, 114; corner: 12; cursor: pointer; label: wp_rows.$k.name }
                     on enter wp_row.$k { cp_wp_sw.$k: 0 ~0ms; cp_wp_sw.$k: 1 after 10ms }
@@ -1625,7 +1727,7 @@ part ConfigPanel {
         //  ═══════════════════════════════════════════════════════════════
         group {
             show: settings_page == 5
-            text "BANNER & SOUND" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "BANNER & SOUND" { at: 250, 178; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
             //  5.1 Position (dimmed while Floating pill / drift is active)
             let d_pos = if(nt_drift, 1, 0)
@@ -1636,7 +1738,7 @@ part ConfigPanel {
                 CpCard(250, y0, 570, 62)
                 text "Toast position" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nt_pos }
                 CpLeader(266 + m_nt_pos.width + 10, 578, y0 + 20, h0, d_pos)
-                text "Merged into the top glass bar (center or top-right) when Drift is off." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Merged into the top glass bar (center or top-right) when Drift is off." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpSetPick(588, y0 + 20, 216, 28, 2, nt_pos, h0, cp.mint, d_pos)
                 text "Top center" { at: 642, y0 + 20; anchor: center; size: 11.5; weight: 700; color: if(nt_pos == 0, cp.mint, faint); family: "Space Grotesk" }
                 text "Top right"  { at: 750, y0 + 20; anchor: center; size: 11.5; weight: 700; color: if(nt_pos == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -1652,7 +1754,7 @@ part ConfigPanel {
             CpCard(250, y1, 570, 62)
             text "Floating pill" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nt_drift }
             CpLeader(266 + m_nt_drift.width + 10, 746, y1 + 20, h1)
-            text "Drift alerts round the notch edges instead of locking to top." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Drift alerts round the notch edges instead of locking to top." { at: 266, y1 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             CpSwitch(756, y1 + 8, 48, 24, if(nt_drift, 1, 0), nt_drift_knob, nt_drift_switch.hover, nt_drift_switch.pressed, cp.mint, ink, cp.track)
             zone box nt_drift_switch { from: 750, y1 + 4; size: 60, 32; corner: 16; cursor: pointer; label: "Toggle floating toast" }
             on press nt_drift_switch { emit ui_sound; emit nt_drift_toggle }
@@ -1663,7 +1765,7 @@ part ConfigPanel {
             CpCard(250, y2, 570, 62)
             text "Alert sound" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nt_snd }
             CpLeader(266 + m_nt_snd.width + 10, 746, y2 + 20, h2)
-            text "Chime when a new toast arrives (muted during DND)." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Chime when a new toast arrives (muted during DND)." { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             CpSwitch(756, y2 + 8, 48, 24, if(nt_snd_on, 1, 0), nt_snd_knob, nt_snd_switch.hover, nt_snd_switch.pressed, cp.mint, ink, cp.track)
             zone box nt_snd_switch { from: 750, y2 + 4; size: 60, 32; corner: 16; cursor: pointer; label: "Toggle notification sound" }
             on press nt_snd_switch { emit ui_sound; emit nt_sound_toggle }
@@ -1677,12 +1779,12 @@ part ConfigPanel {
                 CpCard(250, y3, 570, 62)
                 text "Default chime" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nt_tune }
                 CpLeader(266 + m_nt_tune.width + 10, 566, y3 + 20, h3, d_ns)
-                text "Previewed whenever stepped left or right." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                text "Previewed whenever stepped left or right." { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                 CpPill(576, y3 + 7, 28, 26, 0, nt_snd_prev.hover, cp.mint, ink)
                 text "‹" { at: 590, y3 + 20; anchor: center; size: 15; weight: 700; color: ink; family: "Space Grotesk" }
                 zone box nt_snd_prev { from: 576, y3 + 7; size: 28, 26; corner: 13; cursor: pointer; active: nt_snd_on; label: "Previous sound" }
                 on press nt_snd_prev { emit nt_sound_set(-1) }
-                text nt_sound_name { at: 690, y3 + 20; anchor: center; size: 13.5; weight: 700; color: cp.mint; width: 158; lines: 1; align: center; family: "Space Grotesk" }
+                text nt_sound_name { at: 690, y3 + 20; anchor: center; size: 14; weight: 700; color: cp.mint; width: 158; lines: 1; align: center; family: "Space Grotesk" }
                 CpPill(776, y3 + 7, 28, 26, 0, nt_snd_next.hover, cp.mint, ink)
                 text "›" { at: 790, y3 + 20; anchor: center; size: 15; weight: 700; color: ink; family: "Space Grotesk" }
                 zone box nt_snd_next { from: 776, y3 + 7; size: 28, 26; corner: 13; cursor: pointer; active: nt_snd_on; label: "Next sound" }
@@ -1695,7 +1797,7 @@ part ConfigPanel {
             CpCard(250, y4, 570, 62)
             text "Toast duration" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nt_time }
             CpLeader(266 + m_nt_time.width + 10, 620, y4 + 20, h4)
-            text "Auto-dismiss countdown on non-urgent notifications." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Auto-dismiss countdown on non-urgent notifications." { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             CpPill(630, y4 + 7, 28, 26, 0, nt_secs_minus.hover, cp.mint, ink)
             text "−" { at: 644, y4 + 20; anchor: center; size: 15; weight: 700; color: ink; family: "Space Grotesk" }
             zone box nt_secs_minus { from: 630, y4 + 7; size: 28, 26; corner: 13; cursor: pointer; label: "Fewer seconds" }
@@ -1712,18 +1814,18 @@ part ConfigPanel {
             CpCard(250, y5, 570, 62)
             text "Do not disturb" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_nt_dnd }
             CpLeader(266 + m_nt_dnd.width + 10, 746, y5 + 20, h5)
-            text "Hold normal banners silently in the Notification Center." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Hold normal banners silently in the Notification Center." { at: 266, y5 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             CpSwitch(756, y5 + 8, 48, 24, if(nt_dnd, 1, 0), nt_dnd_knob, nt_dnd_switch.hover, nt_dnd_switch.pressed, cp.mint, ink, cp.track)
             zone box nt_dnd_switch { from: 750, y5 + 4; size: 60, 32; corner: 16; cursor: pointer; label: "Toggle do not disturb" }
             on press nt_dnd_switch { emit ui_sound; emit nt_dnd_toggle }
 
             CpPill(250, 616, 152, 34, 1, nt_test_btn.hover, cp.mint, ink)
-            text "Send test toast" { at: 326, 633; anchor: center; size: 12.5; weight: 700; color: cp.mint; family: "Space Grotesk" }
+            text "Send test toast" { at: 326, 633; anchor: center; size: 13; weight: 700; color: cp.mint; family: "Space Grotesk" }
             zone box nt_test_btn { from: 250, 616; size: 152, 34; corner: 17; cursor: pointer; label: "Send test notification" }
             on press nt_test_btn { emit ui_sound; emit nt_test }
 
             CpPill(414, 616, 152, 34, 0, nt_center_btn.hover, cp.mint, ink)
-            text "Open history ›" { at: 490, 633; anchor: center; size: 12.5; weight: 700; color: ink; family: "Space Grotesk" }
+            text "Open history ›" { at: 490, 633; anchor: center; size: 13; weight: 700; color: ink; family: "Space Grotesk" }
             zone box nt_center_btn { from: 414, 616; size: 152, 34; corner: 17; cursor: pointer; label: "Open notification history" }
             on press nt_center_btn { emit ui_sound; nt_center = true; panel_open = false }
         }
@@ -1747,14 +1849,14 @@ part ConfigPanel {
 
                 group {
                     move: 0, -mo.off
-                    text "DRAWER SPRING" { at: 250, 184; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "DRAWER SPRING" { at: 250, 184; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y0 = 200
                     let h0 = max(cp_motion_track.hover, cp_motion_track.pressed)
                     CpCard(250, y0, 570, 62)
                     text "Motion strength" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_str }
                     CpLeader(266 + m_mo_str.width + 10, cp.sl_x - 10, y0 + 20, h0)
-                    text "Bell curve, neck pull and landing spring amplitude." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Bell curve, neck pull and landing spring amplitude." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSlider(cp.sl_x, y0 + 20, cp.sl_w, cp.motion_pct, h0, cp.mint)
                     text number(drawer_motion, 0, "%") { at: cp.rx, y0 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_motion_track { from: cp.sl_x - 6, y0 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y0 + 20) - mo.off > 176 and (y0 + 20) - mo.off < 784; label: "Motion strength" }
@@ -1767,7 +1869,7 @@ part ConfigPanel {
                     CpCard(250, y1, 570, 62)
                     text "Liquid neck" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_neck }
                     CpLeader(266 + m_mo_neck.width + 10, cp.sl_x - 10, y1 + 20, h1)
-                    text "How tightly the drawer narrows into the top bar." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "How tightly the drawer narrows into the top bar." { at: 266, y1 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSlider(cp.sl_x, y1 + 20, cp.sl_w, cp.neck_pct, h1, cp.mint)
                     text number(drawer_neck, 0, "%") { at: cp.rx, y1 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_neck_track { from: cp.sl_x - 6, y1 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y1 + 20) - mo.off > 176 and (y1 + 20) - mo.off < 784; label: "Liquid neck" }
@@ -1780,7 +1882,7 @@ part ConfigPanel {
                     CpCard(250, y2, 570, 62)
                     text "Centre pop" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_pop }
                     CpLeader(266 + m_mo_pop.width + 10, cp.sl_x - 10, y2 + 20, h2)
-                    text "How far drawer content scales up from the middle." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "How far drawer content scales up from the middle." { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSlider(cp.sl_x, y2 + 20, cp.sl_w, cp.pop_pct, h2, cp.mint)
                     text number(drawer_pop, 0, "%") { at: cp.rx, y2 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_pop_track { from: cp.sl_x - 6, y2 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: (y2 + 20) - mo.off > 176 and (y2 + 20) - mo.off < 784; label: "Centre pop" }
@@ -1788,14 +1890,14 @@ part ConfigPanel {
                     on press cp_pop_track { drawer_pop = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
                     on drag  cp_pop_track { drawer_pop = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
 
-                    text "FRAME WAVE" { at: 250, 420; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "FRAME WAVE" { at: 250, 420; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y3 = 436
                     let h3 = max(cp_wave_switch.hover, cp_wave_switch.pressed)
                     CpCard(250, y3, 570, 62)
                     text "Frame wave" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wave }
                     CpLeader(266 + m_mo_wave.width + 10, 746, y3 + 20, h3)
-                    text "Bend the frame and drawer rim during motion; sleeps when idle." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Bend the frame and drawer rim during motion; sleeps when idle." { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y3 + 8, 48, 24, if(frame_wave_on, 1, 0), frame_wave_knob, cp_wave_switch.hover, cp_wave_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_wave_switch { from: 750, y3 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y3 + 20) - mo.off > 176 and (y3 + 20) - mo.off < 784; label: "Toggle frame wave" }
                     on scroll cp_wave_switch { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
@@ -1809,7 +1911,7 @@ part ConfigPanel {
                         CpCard(250, y4, 570, 62)
                         text "Wave strength" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wstr }
                         CpLeader(266 + m_mo_wstr.width + 10, cp.sl_x - 10, y4 + 20, h4, d_fw)
-                        text "Displacement along the monitor edges and drawer rim." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Displacement along the monitor edges and drawer rim." { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y4 + 20, cp.sl_w, cp.wave_pct, h4, cp.mint, d_fw)
                         text number(frame_wave_strength, 0, "%") { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_wave_track { from: cp.sl_x - 6, y4 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: frame_wave_on and (y4 + 20) - mo.off > 176 and (y4 + 20) - mo.off < 784; label: "Wave strength" }
@@ -1822,7 +1924,7 @@ part ConfigPanel {
                         CpCard(250, y5, 570, 62)
                         text "Wave speed" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_wspd }
                         CpLeader(266 + m_mo_wspd.width + 10, cp.sl_x - 10, y5 + 20, h5, d_fw)
-                        text "How quickly the border wave travels." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "How quickly the border wave travels." { at: 266, y5 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y5 + 20, cp.sl_w, cp.wave_speed_pct, h5, cp.mint, d_fw)
                         text number(frame_wave_speed, 0, "%") { at: cp.rx, y5 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_wave_speed_track { from: cp.sl_x - 6, y5 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: frame_wave_on and (y5 + 20) - mo.off > 176 and (y5 + 20) - mo.off < 784; label: "Wave speed" }
@@ -1831,14 +1933,14 @@ part ConfigPanel {
                         on drag  cp_wave_speed_track { frame_wave_speed = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 200), 0, 200) }
                     }
 
-                    text "IDLE EDGE WATER" { at: 250, 656; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "IDLE EDGE WATER" { at: 250, 656; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     let y6 = 672
                     let h6 = max(cp_ew_switch.hover, cp_ew_switch.pressed)
                     CpCard(250, y6, 570, 62)
                     text "Ambient edge wave" { at: 266, y6 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_ew }
                     CpLeader(266 + m_mo_ew.width + 10, 746, y6 + 20, h6)
-                    text "Ripple the existing glass frame along all four edges when idle." { at: 266, y6 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Ripple the existing glass frame along all four edges when idle." { at: 266, y6 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y6 + 8, 48, 24, if(edge_wave_on, 1, 0), edge_wave_knob, cp_ew_switch.hover, cp_ew_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_ew_switch { from: 750, y6 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y6 + 20) - mo.off > 176 and (y6 + 20) - mo.off < 784; label: "Toggle ambient edge wave" }
                     on scroll cp_ew_switch { cp_sc_mo_to = clamp(cp_sc_mo_to - wheel * 48, 0, mo.max_s) }
@@ -1852,7 +1954,7 @@ part ConfigPanel {
                         CpCard(250, y7, 570, 62)
                         text "Edge wave height" { at: 266, y7 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_ewh }
                         CpLeader(266 + m_mo_ewh.width + 10, cp.sl_x - 10, y7 + 20, h7, d_ew)
-                        text "Wave undulation amplitude of the four glass frame edges." { at: 266, y7 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Wave undulation amplitude of the four glass frame edges." { at: 266, y7 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y7 + 20, cp.sl_w, cp.ew_h_pct, h7, cp.mint, d_ew)
                         text number(edge_wave_height, 0, " px") { at: cp.rx, y7 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_ew_h_track { from: cp.sl_x - 6, y7 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: edge_wave_on and (y7 + 20) - mo.off > 176 and (y7 + 20) - mo.off < 784; label: "Edge wave height" }
@@ -1865,7 +1967,7 @@ part ConfigPanel {
                         CpCard(250, y8, 570, 62)
                         text "Edge wave speed" { at: 266, y8 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_mo_ewsp }
                         CpLeader(266 + m_mo_ewsp.width + 10, cp.sl_x - 10, y8 + 20, h8, d_ew)
-                        text "How quickly the idle water flows around the monitor edges." { at: 266, y8 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "How quickly the idle water flows around the monitor edges." { at: 266, y8 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y8 + 20, cp.sl_w, cp.ew_s_pct, h8, cp.mint, d_ew)
                         text number(edge_wave_speed, 0, "%") { at: cp.rx, y8 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_ew_s_track { from: cp.sl_x - 6, y8 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: edge_wave_on and (y8 + 20) - mo.off > 176 and (y8 + 20) - mo.off < 784; label: "Edge wave speed" }
@@ -1875,7 +1977,7 @@ part ConfigPanel {
                     }
                 }
 
-                let mo.cuey = 762 + 2 * sin(cp_clk * 240)
+                let mo.cuey = 762
                 CpMoreCue(mo.cue, mo.cuey, mo_cue_hit.hover)
                 zone box mo_cue_hit { at: 535, 762; size: 84, 28; corner: 14; cursor: pointer; active: mo.cue > 0.4; label: "Scroll down" }
                 on press mo_cue_hit { emit ui_sound; cp_sc_mo_to = clamp(cp_sc_mo_to + 160, 0, mo.max_s) }
@@ -1910,7 +2012,7 @@ part ConfigPanel {
 
                     //  7.0 Interactive Example Lock Bar card
                     CpCard(250, 176, 570, 108)
-                    text "EXAMPLE LOCK BAR" { at: 266, 194; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "EXAMPLE LOCK BAR" { at: 266, 194; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
                     CpPill(614, 182, 92, 26, 0, cp_lk_test.hover, cp.mint, ink)
                     text "Test lock" { at: 660, 195; anchor: center; size: 11.5; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     zone box cp_lk_test { from: 614, 182; size: 92, 26; corner: 13; cursor: pointer; active: 195 - lk.off > 176 and 195 - lk.off < 784; label: "Open safe test lock" }
@@ -1992,7 +2094,7 @@ part ConfigPanel {
                         }
                     }
 
-                    text "LOCK APPEARANCE" { at: 250, 304; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "LOCK APPEARANCE" { at: 250, 304; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     //  7.1 Blur slider + fine stepper
                     let y0 = 320
@@ -2000,7 +2102,7 @@ part ConfigPanel {
                     CpCard(250, y0, 570, 62)
                     text "Backdrop blur" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_blur }
                     CpLeader(266 + m_lk_blur.width + 10, cp.sl_x - 10, y0 + 20, h0)
-                    text "Blur radius over the lock-screen wallpaper." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Blur radius over the lock-screen wallpaper." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSlider(cp.sl_x, y0 + 20, 152, clamp(lock_blur / 120, 0, 1), h0, cp.mint)
                     text number(lock_blur, 0, " px") { at: 734, y0 + 20; anchor: right center; size: 14.5; weight: 700; color: cp.mint; family: "Space Grotesk" }
                     CpPill(746, y0 + 8, 26, 24, 0, cp_lk_blur_minus.hover, cp.mint, ink)
@@ -2024,7 +2126,7 @@ part ConfigPanel {
                     CpCard(250, y1, 570, 62)
                     text "Clock format" { at: 266, y1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_clk }
                     CpLeader(266 + m_lk_clk.width + 10, 626, y1 + 20, h1)
-                    text "Lock screen time notation." { at: 266, y1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Lock screen time notation." { at: 266, y1 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSetPick(636, y1 + 20, 168, 28, 2, if(lock_12h, 0, 1), h1, cp.mint)
                     text "12 h" { at: 678, y1 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_12h, cp.mint, faint); family: "Space Grotesk" }
                     text "24 h" { at: 762, y1 + 20; anchor: center; size: 11.5; weight: 700; color: if(not lock_12h, cp.mint, faint); family: "Space Grotesk" }
@@ -2041,7 +2143,7 @@ part ConfigPanel {
                     CpCard(250, y2, 570, 62)
                     text "Clock seconds" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_secs }
                     CpLeader(266 + m_lk_secs.width + 10, 746, y2 + 20, h2)
-                    text "Render seconds readout beside the big lock clock." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Render seconds readout beside the big lock clock." { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y2 + 8, 48, 24, if(lock_secs, 1, 0), if(lock_secs, 1, 0), cp_lk_secs.hover, cp_lk_secs.pressed, cp.mint, ink, cp.track)
                     zone box cp_lk_secs { from: 750, y2 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y2 + 20) - lk.off > 176 and (y2 + 20) - lk.off < 784; label: "Toggle lock seconds" }
                     on scroll cp_lk_secs { cp_sc_lk_to = clamp(cp_sc_lk_to - wheel * 48, 0, lk.max_s) }
@@ -2054,7 +2156,7 @@ part ConfigPanel {
                     CpCard(250, y3, 570, 62)
                     text "Clock scale" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_sz }
                     CpLeader(266 + m_lk_sz.width + 10, 560, y3 + 20, h3)
-                    text "Glyph height on the lock screen." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Glyph height on the lock screen." { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSetPick(570, y3 + 20, 234, 28, 3, sz_idx, h3, cp.mint)
                     text "Compact" { at: 609, y3 + 20; anchor: center; size: 11.5; weight: 700; color: if(sz_idx == 0, cp.mint, faint); family: "Space Grotesk" }
                     text "Medium"  { at: 687, y3 + 20; anchor: center; size: 11.5; weight: 700; color: if(sz_idx == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2075,7 +2177,7 @@ part ConfigPanel {
                     CpCard(250, y4, 570, 62)
                     text "Date format" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_date }
                     CpLeader(266 + m_lk_date.width + 10, 504, y4 + 20, h4)
-                    text "Date style centered below the clock." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Date style centered below the clock." { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSetPick(514, y4 + 20, 290, 28, 4, lock_date, h4, cp.mint)
                     text "Long"    { at: 550.25, y4 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_date == 0, cp.mint, faint); family: "Space Grotesk" }
                     text "Short"   { at: 622.75, y4 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_date == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2100,7 +2202,7 @@ part ConfigPanel {
                     CpCard(250, y5, 570, 62)
                     text "Password mask" { at: 266, y5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_mask }
                     CpLeader(266 + m_lk_mask.width + 10, 504, y5 + 20, h5)
-                    text "Try typing in the preview bar above to see changes live." { at: 266, y5 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Try typing in the preview bar above to see changes live." { at: 266, y5 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSetPick(514, y5 + 20, 290, 28, 4, lock_mask, h5, cp.mint)
                     text "Shapes"  { at: 550.25, y5 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_mask == 0, cp.mint, faint); family: "Space Grotesk" }
                     text "Dots"    { at: 622.75, y5 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_mask == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2125,7 +2227,7 @@ part ConfigPanel {
                     CpCard(250, y6, 570, 62)
                     text "Mask colour" { at: 266, y6 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_pal }
                     CpLeader(266 + m_lk_pal.width + 10, 444, y6 + 20, h6)
-                    text "Palette applied to password mask glyphs." { at: 266, y6 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Palette applied to password mask glyphs." { at: 266, y6 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSetPick(454, y6 + 20, 350, 28, 5, lock_pal, h6, cp.mint)
                     text "Vibrant" { at: 489, y6 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_pal == 0, cp.mint, faint); family: "Space Grotesk" }
                     text "Accent"  { at: 559, y6 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_pal == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2154,7 +2256,7 @@ part ConfigPanel {
                     CpCard(250, y7, 570, 62)
                     text "Lock controls" { at: 266, y7 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_lk_ext }
                     CpLeader(266 + m_lk_ext.width + 10, 610, y7 + 20, h7)
-                    text "Widgets visible when locked." { at: 266, y7 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Widgets visible when locked." { at: 266, y7 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpPill(620, y7 + 6, 88, 28, if(lock_media, 1, 0), cp_lk_media.hover, cp.mint, ink)
                     text "Media" { at: 664, y7 + 20; anchor: center; size: 11.5; weight: 700; color: if(lock_media, cp.mint, faint); family: "Space Grotesk" }
                     CpPill(716, y7 + 6, 88, 28, if(lock_power, 1, 0), cp_lk_power.hover, cp.mint, ink)
@@ -2167,7 +2269,7 @@ part ConfigPanel {
                     on press cp_lk_power { emit ui_sound; lock_power = not lock_power }
                 }
 
-                let lk.cuey = 762 + 2 * sin(cp_clk * 240)
+                let lk.cuey = 762
                 CpMoreCue(lk.cue, lk.cuey, lk_cue_hit.hover)
                 zone box lk_cue_hit { at: 535, 762; size: 84, 28; corner: 14; cursor: pointer; active: lk.cue > 0.4; label: "Scroll down" }
                 on press lk_cue_hit { emit ui_sound; cp_sc_lk_to = clamp(cp_sc_lk_to + 320, 0, lk.max_s) }
@@ -2188,7 +2290,7 @@ part ConfigPanel {
 
             //  Visual Sequence Card: ACTIVE -> LOCK -> SCREEN OFF
             CpCard(250, 176, 570, 118)
-            text "IDLE SEQUENCE LADDER" { at: 266, 196; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "IDLE SEQUENCE LADDER" { at: 266, 196; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
             text "No suspend triggered by shell." { at: 804, 196; anchor: right center; size: 11; color: faint; opacity: 78%; family: "Space Grotesk" }
 
             //  Stage 0: ACTIVE (raised crystal prism)
@@ -2219,7 +2321,7 @@ part ConfigPanel {
             text "SCREEN OFF" { at: 734, 229; anchor: center; size: 11.5; weight: 700; color: if(off_active, cp.mint, faint); family: "Space Grotesk" }
             text idle_off_t { at: 734, 250; anchor: center; size: 13; weight: 700; color: if(off_active, ink, faint); family: "Space Grotesk" }
 
-            text "TIMERS" { at: 250, 316; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "TIMERS" { at: 250, 316; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
             //  8.1 Lock screen timer + 17 discrete step dots
             let y0 = 332
@@ -2233,7 +2335,7 @@ part ConfigPanel {
                 ellipse { at: tx, y0 + 34; radius: if(tk == idle_lock_i, 2.2, 1.3); color: if(tk <= idle_lock_i and idle_lock_i > 0, cp.mint, faint); opacity: if(tk == idle_lock_i, 100%, 42%) }
             }
             text idle_lock_t { at: cp.rx, y0 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-            text "Never, 1 min … 2 hr discrete stops." { at: 266, y0 + 52; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Never, 1 min … 2 hr discrete stops." { at: 266, y0 + 52; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             zone box cp_idle_lock { from: cp.sl_x - 6, y0 + 8; size: cp.sl_w + 12, 24; cursor: pointer; label: "Lock after idle" }
             on press cp_idle_lock { idle_lock_i = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 16), 0, 16) }
             on drag  cp_idle_lock { idle_lock_i = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 16), 0, 16) }
@@ -2250,7 +2352,7 @@ part ConfigPanel {
                 ellipse { at: tx, y1 + 34; radius: if(tk == idle_off_i, 2.2, 1.3); color: if(tk <= idle_off_i and idle_off_i > 0, cp.mint, faint); opacity: if(tk == idle_off_i, 100%, 42%) }
             }
             text idle_off_t { at: cp.rx, y1 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
-            text "Turns outputs off; never suspends system." { at: 266, y1 + 52; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Turns outputs off; never suspends system." { at: 266, y1 + 52; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             zone box cp_idle_off { from: cp.sl_x - 6, y1 + 8; size: cp.sl_w + 12, 24; cursor: pointer; label: "Screen off after idle" }
             on press cp_idle_off { idle_off_i = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 16), 0, 16) }
             on drag  cp_idle_off { idle_off_i = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 16), 0, 16) }
@@ -2263,13 +2365,13 @@ part ConfigPanel {
             show: settings_page == 9 or settings_page == 12
             move: 0, if(settings_page == 12, 168, 0)
 
-            text "LOCATION" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "LOCATION" { at: 250, 178; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
             CpCard(250, 194, 570, 142)
             text "City name" { at: 266, 216; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk" }
-            text "Shared by the Center Panel Overview and Desktop Weather widget." { at: 266, 238; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+            text "Shared by the Center Panel Overview and Desktop Weather widget." { at: 266, 238; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
             GlassWell(266, 258, 368, 38, 12, 0.35)
-            input weather_city { at: 282, 268; width: 338; size: 15; color: ink; family: "Space Grotesk"; placeholder: "e.g. Guangzhou, Shanghai, Tokyo" }
+            input weather_city { at: 282, 268; width: 338; size: 15; color: ink; family: "Space Grotesk"; placeholder: "e.g. Guangzhou, Shanghai, Tokyo"; caret: block }
             on submit weather_city { emit ui_sound; emit weather_apply }
 
             CpPill(644, 260, 74, 34, 1, cp_weather_apply.hover, cp.mint, ink)
@@ -2278,7 +2380,7 @@ part ConfigPanel {
             on press cp_weather_apply { emit ui_sound; emit weather_apply }
 
             CpPill(726, 260, 78, 34, 0, cp_weather_refresh.hover, cp.mint, ink)
-            text "Refresh" { at: 765, 277; anchor: center; size: 12.5; weight: 700; color: mix(faint, cp.mint, cp_weather_refresh.hover); family: "Space Grotesk" }
+            text "Refresh" { at: 765, 277; anchor: center; size: 13; weight: 700; color: mix(faint, cp.mint, cp_weather_refresh.hover); family: "Space Grotesk" }
             zone box cp_weather_refresh { from: 726, 260; size: 78, 34; corner: 17; cursor: pointer; label: "Refresh weather now" }
             on press cp_weather_refresh { emit ui_sound; emit desk_wx_refresh }
 
@@ -2291,7 +2393,7 @@ part ConfigPanel {
         //  Page 9 extra link to Desktop Weather widget settings
         group {
             show: settings_page == 9
-            text "DESKTOP WIDGET" { at: 250, 356; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "DESKTOP WIDGET" { at: 250, 356; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
             CpCard(250, 372, 570, 62)
             text "Desktop weather widget" { at: 266, 392; anchor: left center; size: 15.5; weight: 700; color: ink; family: "Space Grotesk" }
             text "Manage visibility, Detailed/Simple mode and position under Widgets › Weather." { at: 266, 416; anchor: left center; size: 12; color: faint; family: "Space Grotesk" }
@@ -2323,7 +2425,7 @@ part ConfigPanel {
 
                     //  10.0 Live Wallpaper Palette swatch card
                     CpCard(250, 176, 570, 74)
-                    text "WALLPAPER PALETTE" { at: 266, 195; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "WALLPAPER PALETTE" { at: 266, 195; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
                     text wall_name { at: 804, 195; anchor: right center; size: 11.5; weight: 600; color: cp.mint; width: 320; lines: 1; align: right; family: "Space Grotesk" }
                     ellipse { at: 282, 224; radius: 11; color: primary }
                     ellipse { at: 322, 224; radius: 11; color: secondary }
@@ -2334,7 +2436,7 @@ part ConfigPanel {
                     ellipse { at: 482, 224; radius: 11; stroke: 1; color: faint; opacity: 55% }
                     text "Swatches update live whenever you change wallpaper." { at: 804, 224; anchor: right center; size: 11.5; color: faint; family: "Space Grotesk" }
 
-                    text "CONTROLS" { at: 250, 268; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "CONTROLS" { at: 250, 268; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     //  10.1 Slider fill style (`slider_fill` 0..4)
                     let y0 = 284
@@ -2342,7 +2444,7 @@ part ConfigPanel {
                     CpCard(250, y0, 570, 62)
                     text "Slider fill style" { at: 266, y0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_fill }
                     CpLeader(266 + m_th_fill.width + 10, 444, y0 + 20, h0)
-                    text "Texture painted inside every slider, tab and picker thumb." { at: 266, y0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Texture painted inside every slider, tab and picker thumb." { at: 266, y0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSetPick(454, y0 + 20, 350, 28, 5, slider_fill, h0, cp.mint)
                     text "Pencil"   { at: 489, y0 + 20; anchor: center; size: 11.5; weight: 700; color: if(slider_fill == 0, cp.mint, faint); family: "Space Grotesk" }
                     text "Marker"   { at: 559, y0 + 20; anchor: center; size: 11.5; weight: 700; color: if(slider_fill == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2365,7 +2467,7 @@ part ConfigPanel {
                     on press cp_sf3 { emit ui_sound; slider_fill = 3 }
                     on press cp_sf4 { emit ui_sound; slider_fill = 4 }
 
-                    text "WATER BACKDROP" { at: 250, 366; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "WATER BACKDROP" { at: 250, 366; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     //  10.2a Live Water Backdrop master switch
                     let w0 = 382
@@ -2373,7 +2475,7 @@ part ConfigPanel {
                     CpCard(250, w0, 570, 62)
                     text "Water backdrop" { at: 266, w0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_wat }
                     CpLeader(266 + m_th_wat.width + 10, 746, w0 + 20, hw0)
-                    text "Animated optical water & liquid light flowing behind every glass panel." { at: 266, w0 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Animated optical water & liquid light flowing behind every glass panel." { at: 266, w0 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, w0 + 8, 48, 24, if(panel_water_on, 1, 0), panel_water_knob, cp_wat_switch.hover, cp_wat_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_wat_switch { from: 750, w0 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (w0 + 20) - th.off > 176 and (w0 + 20) - th.off < 784; label: "Toggle water backdrop" }
                     on scroll cp_wat_switch { cp_sc_th_to = clamp(cp_sc_th_to - wheel * 48, 0, th.max_s) }
@@ -2393,7 +2495,7 @@ part ConfigPanel {
                             "Sunlit underwater caustic web with gentle expanding rings.",
                             "3D concentric raindrop ripples interfering on dark mirror water.",
                             "3D crystal raindrops sliding down glass with dew & wet trails."
-                        ) { at: 266, w1 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        ) { at: 266, w1 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSetPick(534, w1 + 20, 270, 28, 3, panel_water_style, hw1, cp.mint, d_pw)
                         text "Caustics" { at: 579, w1 + 20; anchor: center; size: 11.5; weight: 700; color: if(panel_water_style == 0, cp.mint, faint); family: "Space Grotesk" }
                         text "Ripples"  { at: 669, w1 + 20; anchor: center; size: 11.5; weight: 700; color: if(panel_water_style == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2460,7 +2562,7 @@ part ConfigPanel {
                         on press cp_wptr_track { panel_water_pointer = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 100), 0, 100) }
                         on drag  cp_wptr_track { panel_water_pointer = clamp(round((pointer.x - cp.sx - cp.sl_x) / cp.sl_w * 100), 0, 100) }
 
-                        text pick(panel_water_style, "CAUSTICS DETAIL", "RIPPLES DETAIL", "DROPLETS DETAIL") { at: 250, 778; anchor: left center; size: 10.5; weight: 700; color: cp.mint; opacity: 82%; family: "Space Grotesk" }
+                        text pick(panel_water_style, "CAUSTICS DETAIL", "RIPPLES DETAIL", "DROPLETS DETAIL") { at: 250, 778; anchor: left center; size: 11; weight: 700; color: cp.mint; opacity: 82%; family: "Space Grotesk" }
 
                         let w6 = 794
                         let w7 = 856
@@ -2590,7 +2692,7 @@ part ConfigPanel {
                         }
                     }
 
-                    text "BACKING GRADIENT" { at: 250, 994; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+                    text "BACKING GRADIENT" { at: 250, 994; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
                     //  10.3 Gradient switch
                     let y2 = 1010
@@ -2598,7 +2700,7 @@ part ConfigPanel {
                     CpCard(250, y2, 570, 62)
                     text "Panel gradient" { at: 266, y2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_grad }
                     CpLeader(266 + m_th_grad.width + 10, 746, y2 + 20, h2)
-                    text "Wash wallpaper primary & secondary tones behind drawers." { at: 266, y2 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                    text "Wash wallpaper primary & secondary tones behind drawers." { at: 266, y2 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                     CpSwitch(756, y2 + 8, 48, 24, if(panel_gradient > 0, 1, 0), panel_grad_knob, cp_grad_switch.hover, cp_grad_switch.pressed, cp.mint, ink, cp.track)
                     zone box cp_grad_switch { from: 750, y2 + 4; size: 60, 32; corner: 16; cursor: pointer; active: (y2 + 20) - th.off > 176 and (y2 + 20) - th.off < 784; label: "Toggle panel gradient" }
                     on scroll cp_grad_switch { cp_sc_th_to = clamp(cp_sc_th_to - wheel * 48, 0, th.max_s) }
@@ -2613,7 +2715,7 @@ part ConfigPanel {
                         CpCard(250, y3, 570, 62)
                         text "Gradient shape" { at: 266, y3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_gshp }
                         CpLeader(266 + m_th_gshp.width + 10, 626, y3 + 20, h3, d_pg)
-                        text "Sweep direction across drawer surfaces." { at: 266, y3 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Sweep direction across drawer surfaces." { at: 266, y3 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSetPick(636, y3 + 20, 168, 28, 2, if(panel_gradient == 2, 1, 0), h3, cp.mint, d_pg)
                         text "Linear" { at: 678, y3 + 20; anchor: center; size: 11.5; weight: 700; color: if(panel_gradient == 1, cp.mint, faint); family: "Space Grotesk" }
                         text "Radial" { at: 762, y3 + 20; anchor: center; size: 11.5; weight: 700; color: if(panel_gradient == 2, cp.mint, faint); family: "Space Grotesk" }
@@ -2629,7 +2731,7 @@ part ConfigPanel {
                         CpCard(250, y4, 570, 62)
                         text "Gradient strength" { at: 266, y4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_th_gstr }
                         CpLeader(266 + m_th_gstr.width + 10, cp.sl_x - 10, y4 + 20, h4, d_pg)
-                        text "Blend weight of the accent backdrop wash." { at: 266, y4 + 44; anchor: left center; size: 12.5; color: faint; family: "Space Grotesk" }
+                        text "Blend weight of the accent backdrop wash." { at: 266, y4 + 44; anchor: left center; size: 13; color: faint; family: "Space Grotesk" }
                         CpSlider(cp.sl_x, y4 + 20, cp.sl_w, cp.grad_pct, h4, cp.mint, d_pg)
                         text number(panel_gradient_strength, 0, "%") { at: cp.rx, y4 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                         zone box cp_grad_track { from: cp.sl_x - 6, y4 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: panel_gradient > 0 and (y4 + 20) - th.off > 176 and (y4 + 20) - th.off < 784; label: "Gradient strength" }
@@ -2639,7 +2741,7 @@ part ConfigPanel {
                     }
                 }
 
-                let th.cuey = 762 + 2 * sin(cp_clk * 240)
+                let th.cuey = 762
                 CpMoreCue(th.cue, th.cuey, th_cue_hit.hover)
                 zone box th_cue_hit { at: 535, 762; size: 84, 28; corner: 14; cursor: pointer; active: th.cue > 0.4; label: "Scroll down" }
                 on press th_cue_hit { emit ui_sound; cp_sc_th_to = clamp(cp_sc_th_to + 320, 0, th.max_s) }
@@ -2657,7 +2759,7 @@ part ConfigPanel {
         //  ═══════════════════════════════════════════════════════════════
         group {
             show: settings_page == 11
-            text "COUNTDOWN WIDGET" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "COUNTDOWN WIDGET" { at: 250, 178; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
             let y_dcd = 194
             let dcd_moved = desk_cd_on and (desk_cd_x >= 0 or desk_cd_y >= 0)
@@ -2665,7 +2767,7 @@ part ConfigPanel {
             CpCard(250, y_dcd, 570, 62)
             text "Desktop countdown" { at: 266, y_dcd + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_dcd }
             CpLeader(266 + m_br_dcd.width + 10, if(dcd_moved, 672, 746), y_dcd + 20, h_dcd)
-            text "在桌面底层显示可拖拽的纪念日倒计时卡片。" { at: 266, y_dcd + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+            text "在桌面底层显示可拖拽的纪念日倒计时卡片。" { at: 266, y_dcd + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
             group {
                 show: dcd_moved
                 GlassPrism(682, y_dcd + 8, 62, 24, 12, cp_desk_cd_reset.hover, 0)
@@ -2685,7 +2787,7 @@ part ConfigPanel {
                 CpCard(250, y_dcs, 570, 62)
                 text "Countdown style" { at: 266, y_dcs + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_br_dcs }
                 CpLeader(266 + m_br_dcs.width + 10, 594, y_dcs + 20, h_dcs, d_dcd)
-                text "完整卡片显示主倒计时与近期 3 项；精简模式仅保留主倒计时。" { at: 266, y_dcs + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "完整卡片显示主倒计时与近期 3 项；精简模式仅保留主倒计时。" { at: 266, y_dcs + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSetPick(604, y_dcs + 20, 200, 28, 2, if(desk_cd_compact, 1, 0), h_dcs, cp.mint, d_dcd)
                 text "Full"    { at: 654, y_dcs + 20; anchor: center; size: 11.5; weight: 700; color: if(not desk_cd_compact, cp.mint, faint); family: "Space Grotesk" }
                 text "Compact" { at: 754, y_dcs + 20; anchor: center; size: 11.5; weight: 700; color: if(desk_cd_compact, cp.mint, faint); family: "Space Grotesk" }
@@ -2695,7 +2797,7 @@ part ConfigPanel {
                 on press cp_desk_cd_compact { emit ui_sound; desk_cd_compact = true }
             }
 
-            text "ANNIVERSARIES" { at: 250, 344; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "ANNIVERSARIES" { at: 250, 344; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
             CpCard(250, 360, 570, 74)
             text "Next anniversary" { at: 266, 382; anchor: left center; size: 15; weight: 700; color: ink; family: "Space Grotesk" }
             text "{desk_cd_title} · {desk_cd_status}" { at: 266, 408; anchor: left center; size: 12; color: cp.mint; show: desk_cd_has; family: "Noto Sans CJK SC" }
@@ -2711,7 +2813,7 @@ part ConfigPanel {
         //  ═══════════════════════════════════════════════════════════════
         group {
             show: settings_page == 12
-            text "WEATHER WIDGET" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "WEATHER WIDGET" { at: 250, 178; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
 
             let y_dwx = 194
             let dwx_moved = desk_wx_on and (desk_wx_x >= 0 or desk_wx_y >= 0)
@@ -2719,7 +2821,7 @@ part ConfigPanel {
             CpCard(250, y_dwx, 570, 62)
             text "Desktop weather" { at: 266, y_dwx + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_wx }
             CpLeader(266 + m_wg_wx.width + 10, if(dwx_moved, 672, 746), y_dwx + 20, h_dwx)
-            text "在桌面底层显示可拖拽的中文天气卡片。" { at: 266, y_dwx + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+            text "在桌面底层显示可拖拽的中文天气卡片。" { at: 266, y_dwx + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
             group {
                 show: dwx_moved
                 GlassPrism(682, y_dwx + 8, 62, 24, 12, cp_desk_wx_reset.hover, 0)
@@ -2739,7 +2841,7 @@ part ConfigPanel {
                 CpCard(250, y_dwm, 570, 62)
                 text "Display mode" { at: 266, y_dwm + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_wxs }
                 CpLeader(266 + m_wg_wxs.width + 10, 594, y_dwm + 20, h_dwm, d_dwx)
-                text "详细模式含当日全部指标与近 3 天预报；简易模式仅展示当日概览。" { at: 266, y_dwm + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "详细模式含当日全部指标与近 3 天预报；简易模式仅展示当日概览。" { at: 266, y_dwm + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSetPick(604, y_dwm + 20, 200, 28, 2, if(desk_wx_compact, 1, 0), h_dwm, cp.mint, d_dwx)
                 text "详细模式" { at: 654, y_dwm + 20; anchor: center; size: 11.5; weight: 700; color: if(not desk_wx_compact, cp.mint, faint); family: "Noto Sans CJK SC" }
                 text "简易模式" { at: 754, y_dwm + 20; anchor: center; size: 11.5; weight: 700; color: if(desk_wx_compact, cp.mint, faint); family: "Noto Sans CJK SC" }
@@ -2756,7 +2858,7 @@ part ConfigPanel {
         //  ═══════════════════════════════════════════════════════════════
         group {
             show: settings_page == 13
-            text "KEYCAST OSD" { at: 250, 178; anchor: left center; size: 10.5; weight: 700; color: faint; family: "Space Grotesk" }
+            text "KEYCAST OSD" { at: 250, 178; anchor: left center; size: 11; weight: 700; color: faint; family: "Space Grotesk" }
             text "需要加入 input 用户组才能读取键盘事件" {
                 at: 820, 178; anchor: right center; size: 11; weight: 600; color: alert; show: kc_perm_err; family: "Noto Sans CJK SC"
             }
@@ -2768,7 +2870,7 @@ part ConfigPanel {
             CpCard(250, y_kc0, 570, 62)
             text "Keycast OSD" { at: 266, y_kc0 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kc }
             CpLeader(266 + m_wg_kc.width + 10, if(kc_moved, 672, 746), y_kc0 + 20, h_kc0)
-            text "屏幕浮层显示玻璃按键提示（无外框背景，锁屏/熄屏自动停止）。" { at: 266, y_kc0 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+            text "屏幕浮层显示玻璃按键提示（无外框背景，锁屏/熄屏自动停止）。" { at: 266, y_kc0 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
             group {
                 show: kc_moved
                 GlassPrism(682, y_kc0 + 8, 62, 24, 12, cp_kc_reset.hover, 0)
@@ -2790,7 +2892,7 @@ part ConfigPanel {
                 CpCard(250, y_kc1, 570, 62)
                 text "Pin position" { at: 266, y_kc1 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcpin }
                 CpLeader(266 + m_wg_kcpin.width + 10, 746, y_kc1 + 20, h_kc1, d_kc)
-                text "固定时完全穿透鼠标点击；关闭固定后显示预览并支持直接拖拽。" { at: 266, y_kc1 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "固定时完全穿透鼠标点击；关闭固定后显示预览并支持直接拖拽。" { at: 266, y_kc1 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSwitch(756, y_kc1 + 8, 48, 24, if(kc_pinned, 1, 0), kc_pin_knob, cp_kc_pin_switch.hover, cp_kc_pin_switch.pressed, cp.mint, ink, cp.track)
                 zone box cp_kc_pin_switch { from: 750, y_kc1 + 4; size: 60, 32; corner: 16; cursor: pointer; active: kc_on; label: "Toggle keycast pin lock" }
                 on press cp_kc_pin_switch { emit ui_sound; toggle kc_pinned }
@@ -2801,7 +2903,7 @@ part ConfigPanel {
                 CpCard(250, y_kc2, 570, 62)
                 text "Style" { at: 266, y_kc2 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcst }
                 CpLeader(266 + m_wg_kcst.width + 10, 514, y_kc2 + 20, h_kc2, d_kc)
-                text "液态折射玻璃 · 轻量水晶（零截屏）· 实体键帽 · 无框纯文字。" { at: 266, y_kc2 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "液态折射玻璃 · 轻量水晶（零截屏）· 实体键帽 · 无框纯文字。" { at: 266, y_kc2 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSetPick(524, y_kc2 + 20, 280, 28, 4, kc_style, h_kc2, cp.mint, d_kc)
                 text "Liquid"  { at: 559, y_kc2 + 20; anchor: center; size: 11; weight: 700; color: if(kc_style == 0, cp.mint, faint); family: "Space Grotesk" }
                 text "Crystal" { at: 629, y_kc2 + 20; anchor: center; size: 11; weight: 700; color: if(kc_style == 1, cp.mint, faint); family: "Space Grotesk" }
@@ -2822,7 +2924,7 @@ part ConfigPanel {
                 CpCard(250, y_kc3, 570, 62)
                 text "Key filter" { at: 266, y_kc3 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcmd }
                 CpLeader(266 + m_wg_kcmd.width + 10, 594, y_kc3 + 20, h_kc3, d_kc)
-                text "快捷键模式仅显示 Ctrl/Alt/Super 组合键与功能键，避免泄露输入。" { at: 266, y_kc3 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "快捷键模式仅显示 Ctrl/Alt/Super 组合键与功能键，避免泄露输入。" { at: 266, y_kc3 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSetPick(604, y_kc3 + 20, 200, 28, 2, kc_mode, h_kc3, cp.mint, d_kc)
                 text "全部按键" { at: 654, y_kc3 + 20; anchor: center; size: 11.5; weight: 700; color: if(kc_mode == 0, cp.mint, faint); family: "Noto Sans CJK SC" }
                 text "仅快捷键" { at: 754, y_kc3 + 20; anchor: center; size: 11.5; weight: 700; color: if(kc_mode == 1, cp.mint, faint); family: "Noto Sans CJK SC" }
@@ -2842,7 +2944,7 @@ part ConfigPanel {
                 CpCard(250, y_kc4, 570, 62)
                 text "Position" { at: 266, y_kc4 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcpos }
                 CpLeader(266 + m_wg_kcpos.width + 10, 514, y_kc4 + 20, h_kc4, d_kc)
-                text "默认左下角；也可取消固定后拖动到屏幕任意坐标。" { at: 266, y_kc4 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "默认左下角；也可取消固定后拖动到屏幕任意坐标。" { at: 266, y_kc4 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSetPick(524, y_kc4 + 20, 280, 28, 5, kc_pre_i, h_kc4, cp.mint, d_kc)
                 text "左下" { at: 552, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 0, cp.mint, faint); family: "Noto Sans CJK SC" }
                 text "下中" { at: 608, y_kc4 + 20; anchor: center; size: 11; weight: 700; color: if(kc_pre_i == 1, cp.mint, faint); family: "Noto Sans CJK SC" }
@@ -2866,7 +2968,7 @@ part ConfigPanel {
                 CpCard(250, y_kc5, 570, 62)
                 text "Scale" { at: 266, y_kc5 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcsz }
                 CpLeader(266 + m_wg_kcsz.width + 10, cp.sl_x - 10, y_kc5 + 20, h_kc5, d_kc)
-                text "等比缩放按键尺寸、圆角与字体大小。" { at: 266, y_kc5 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "等比缩放按键尺寸、圆角与字体大小。" { at: 266, y_kc5 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSlider(cp.sl_x, y_kc5 + 20, cp.sl_w, cp.kc_sz_pct, h_kc5, cp.mint, d_kc)
                 text number(kc_scale, 0, "%") { at: cp.rx, y_kc5 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                 zone box cp_kc_sz_track { from: cp.sl_x - 6, y_kc5 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: kc_on; label: "Keycast size scale" }
@@ -2879,7 +2981,7 @@ part ConfigPanel {
                 CpCard(250, y_kc6, 570, 62)
                 text "Fade delay" { at: 266, y_kc6 + 20; anchor: left center; size: 16; weight: 700; color: ink; family: "Space Grotesk"; measure: m_wg_kcto }
                 CpLeader(266 + m_wg_kcto.width + 10, cp.sl_x - 10, y_kc6 + 20, h_kc6, d_kc)
-                text "停止按键后自动淡出隐藏，空闲时不触发渲染。" { at: 266, y_kc6 + 44; anchor: left center; size: 12.5; color: faint; family: "Noto Sans CJK SC" }
+                text "停止按键后自动淡出隐藏，空闲时不触发渲染。" { at: 266, y_kc6 + 44; anchor: left center; size: 13; color: faint; family: "Noto Sans CJK SC" }
                 CpSlider(cp.sl_x, y_kc6 + 20, cp.sl_w, cp.kc_to_pct, h_kc6, cp.mint, d_kc)
                 text number(kc_timeout, 0, " s") { at: cp.rx, y_kc6 + 20; anchor: right center; size: 15; weight: 700; color: cp.mint; family: "Space Grotesk" }
                 zone box cp_kc_to_track { from: cp.sl_x - 6, y_kc6 + 8; size: cp.sl_w + 12, 24; cursor: pointer; active: kc_on; label: "Keycast fade delay" }

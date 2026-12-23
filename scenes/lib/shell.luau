@@ -447,7 +447,7 @@ function M.start(layout)
         cfg.edge_wave_height = math.floor(clamp(number(saved.edge_wave_height, cfg.edge_wave_height), 2, 28))
         cfg.edge_wave_speed = math.floor(clamp(number(saved.edge_wave_speed, cfg.edge_wave_speed), 20, 200))
         cfg.slider_fill = math.floor(clamp(number(saved.slider_fill, cfg.slider_fill), 0, 4))
-        cfg.glass_preset_i = math.floor(clamp(number(saved.glass_preset_i, cfg.glass_preset_i), -1, 4))
+        cfg.glass_preset_i = math.floor(clamp(number(saved.glass_preset_i, cfg.glass_preset_i), -1, 5))
         if type(saved.weather_city) == "string" then
             cfg.weather_city = saved.weather_city:gsub("^%s+", ""):gsub("%s+$", "")
         end
@@ -2391,6 +2391,7 @@ function M.start(layout)
         { frost = 0.40, frost_auto = false, mix = 100, color_tint = 32, shadow = 34, refr = 1.00, disp = 1.10, dome = 0.00, milk = 0.00, smoke = 0.75, vivid = 1.10, mirror = 0.80, highlight = 0.80, ripple = 1.00, tint = 55, edge = 30, border = 0 },
         { frost = 0.70, frost_auto = false, mix = 100, color_tint = 24, shadow = 18, refr = 1.00, disp = 1.00, dome = 0.00, milk = 0.80, smoke = 0.00, vivid = 1.00, mirror = 0.80, highlight = 0.80, ripple = 1.00, tint = 25, edge = 35, border = 0 },
         { frost = 0.35, frost_auto = true,  mix = 100, color_tint = 16, shadow = 28, refr = 1.30, disp = 1.50, dome = 0.00, milk = 0.10, smoke = 0.20, vivid = 1.25, mirror = 1.80, highlight = 1.60, ripple = 1.00, tint = 35, edge = 60, border = 30 },
+        { frost = 0.14, frost_auto = false, mix = 100, color_tint = 14, shadow = 24, refr = 1.18, disp = 1.20, dome = 0.04, milk = 0.02, smoke = 0.06, vivid = 1.12, mirror = 1.25, highlight = 1.20, ripple = 0.55, tint = 40, edge = 68, border = 36 },
     }
     on("glass_preset", function(v)
         local i = math.floor(clamp(number(v, 0), 0, #GLASS_PRESETS - 1))
