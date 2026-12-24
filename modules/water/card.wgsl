@@ -52,14 +52,14 @@ fn shade(s: Shader) -> vec4<f32> {
     //  Body: transparent enough that ink labels survive even at 100 %, but a
     //  slow vertical drift keeps the whole tank moving, not just its rim.
     let drift = 0.5 + 0.5 * sin(y * 0.085 - t * 1.35 + x * 2.4 + phase);
-    let body = below * (0.19 + 0.06 * smoothstep(0.0, 0.7, level) + 0.035 * depth)
-        * (0.86 + 0.22 * drift);
+    let body = below * (0.34 + 0.10 * smoothstep(0.0, 0.7, level) + 0.06 * depth)
+        * (0.90 + 0.20 * drift);
 
     //  Crossing caustic sheets inside the body.
     let c1 = sin((x * 8.5 + depth * 2.4) * 6.28318 + t * 0.92 + phase);
     let c2 = sin((x * 3.2 - depth * 5.0) * 6.28318 - t * 0.68 + phase * 1.4);
     let caustic = pow(clamp(0.5 + 0.30 * c1 + 0.20 * c2, 0.0, 1.0), 4.5);
-    let caustic_alpha = caustic * below * (0.055 + 0.080 * level);
+    let caustic_alpha = caustic * below * (0.090 + 0.110 * level);
 
     //  A bright meniscus at the surface, fast travelling glints on it, and a
     //  faint halo above it.
@@ -69,10 +69,10 @@ fn shade(s: Shader) -> vec4<f32> {
     let glint = pow(0.5 + 0.5 * sin(x * 6.28318 * 6.0 - t * 2.8 + phase * 2.0), 9.0);
     let glint_alpha = glint * line * (0.18 + 0.24 * level);
 
-    var color = s.color.rgb;
+    var color = mix(s.color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.06);
     color = mix(color, vec3<f32>(1.0, 1.0, 1.0),
         clamp(crest * 0.58 + caustic * 0.30 + glint * 0.30, 0.0, 0.78));
 
-    let alpha = mask * clamp(body + caustic_alpha + crest + glint_alpha + halo * 0.04, 0.0, 0.92);
+    let alpha = mask * clamp(body + caustic_alpha + crest + glint_alpha + halo * 0.06, 0.0, 0.96);
     return vec4<f32>(color, alpha);
 }

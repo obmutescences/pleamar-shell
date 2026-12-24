@@ -681,7 +681,7 @@ part Common {
     prop nt_np = 0 ~notch_drop
     prop nt_sag = 0 ~notch_hang
     prop nt_wobble = 0 ~notch_splash
-    follow nt_np = nt_has and not nt_drift
+    follow nt_np = nt_has and (not nt_drift or panel_open or center_open or launch_open or nt_center or todo_open)
     on change nt_np > 0.97 while nt_np > 0.97 and not motion.reduced {
         impulse nt_sag 140
         impulse nt_wobble -180

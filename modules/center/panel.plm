@@ -251,10 +251,85 @@ part CenterPanel {
         box { at: (kx_lo + kx_hi) / 2, y; size: tw, th; corner: th / 2; color: mix(ink, accent, 0.45 + 0.55 * hot); opacity: 94% }
     }
 
-    component CtGlowArc(x: number, y: number, radius: number, span: number, rotate: number, width: number, accent: color) {
-        arc { at: x, y; radius: radius; span: span; width: width + 9; color: mix(accent, ct.secondary, 0.36); opacity: 9%; rotate: rotate }
-        arc { at: x, y; radius: radius; span: span; width: width + 4; color: mix(accent, ct.secondary, 0.22); opacity: 18%; rotate: rotate }
-        arc { at: x, y; radius: radius; span: span; width: width; color: accent; opacity: 95%; rotate: rotate }
+    component CtGlowArc(x: number, y: number, radius: number, span: number, rotate: number, width: number, accent: color, glass_back: number = 1) {
+        let gr = radius + width / 2 + 3
+        //  Convex glass lens disc: dome, refraction and strong rim give it depth.
+        body {
+            show: glass_back > 0.5 and glass_on
+            color: #ffffff
+            glass: 100%
+            opacity: 44%
+            lens: false
+            frost: 0.06
+            tint: 0.05
+            smoke: 0.24
+            milk: 0.06
+            refraction: 1.42
+            dispersion: 1.85
+            dome: 0.38
+            mirror: 1.68
+            highlight: 1.72
+            ripple: glass_ripple * 0.6
+            rim: 64%
+            border: 1.05, #ffffff4c
+            shine: if(glass_shine, pointer.x, screen.width * 0.32), if(glass_shine, pointer.y, 120)
+            shadow: 0, 6, 16, 34%
+            ellipse { at: x, y; radius: gr }
+        }
+        //  Inner bevel and curved specular highlights for the 3D sphere read.
+        group {
+            show: glass_back > 0.5 and glass_on
+            ellipse { at: x, y + 1; radius: gr - 4; stroke: 1.2; color: #ffffff; opacity: 10% }
+            arc { at: x, y; radius: gr - 6; span: 66deg; rotate: -148deg; width: 1.8; color: #ffffff; opacity: 38% }
+            arc { at: x, y; radius: gr - 6; span: 42deg; rotate: 142deg; width: 1.2; color: #ffffff; opacity: 16% }
+        }
+        //  Soft halo, recessed track and colour-filled proportion with outer glow.
+        arc { at: x, y; radius: radius; span: 360deg; width: width + 14; color: mix(accent, ct.secondary, 0.35); opacity: 10% }
+        arc { at: x, y; radius: radius; span: 360deg; width: width + 5; color: mix(deep, tint, 0.35); opacity: 48% }
+        arc { at: x, y; radius: radius; span: 360deg; width: width + 1.5; color: mix(tint, ink, 0.14); opacity: 30% }
+        arc { at: x, y; radius: radius; span: span; width: width + 10; color: accent; opacity: 18%; rotate: rotate }
+        arc { at: x, y; radius: radius; span: span; width: width + 5; color: accent; opacity: 28%; rotate: rotate }
+        arc { at: x, y; radius: radius; span: span; width: width + 2; color: mix(accent, #ffffff, 0.12); opacity: 44%; rotate: rotate }
+        arc { at: x, y; radius: radius; span: span; width: width; color: accent; opacity: 100%; rotate: rotate }
+        arc { at: x, y; radius: radius; span: span; width: width * 0.32; color: mix(accent, #ffffff, 0.55); opacity: 74%; rotate: rotate }
+    }
+
+    component CtProgress(x: number, y: number, w: number, h: number, lv: number, accent: color, hot: number = 0) {
+        let pv = clamp(lv, 0, 1)
+        let pv_w = max(4, w * pv)
+        let r = h / 2
+        let hh = max(4, h - 2.5)
+        let ht = clamp(hot, 0, 1)
+        let fr = if(ht > 0.02, ct_fr, 0)
+        let jt = 0.25 + 0.35 * ht
+        //  Smoked-glass groove, same as Settings / Center sliders.
+        box { from: x, y - r; size: w, h; corner: r; color: #091118; opacity: 44% }
+        box { from: x, y - r; size: w, h; corner: r; stroke: 1; color: #ffffff; opacity: 14% + 18% * ht }
+        //  Fill follows the global slider style: pencil hatch or fillstyle mode.
+        shader ct_hatch {
+            at: x - 6, y - h
+            size: w + 12, 2 * h
+            values: 8, 6 + max(6, pv_w), 3.4, hh * 0.85, jt, fr, 1.15, 0
+            colors: accent
+            opacity: 62% + 22% * ht
+            show: slider_fill == 0 and pv > 0.008
+        }
+        shader ct_hatch {
+            at: x - 5.6, y - h + 0.3
+            size: w + 12, 2 * h
+            values: 8, 6 + max(6, pv_w), 3.4, hh * 0.85, jt, fr, 0.85, 1
+            colors: accent
+            opacity: 26% + 12% * ht
+            show: slider_fill == 0 and pv > 0.008
+        }
+        shader ct_fill {
+            at: x - 6, y - h
+            size: w + 12, 2 * h
+            values: 8, 6 + max(6, pv_w), hh * 1.15, hh * 0.55, slider_fill, fr, jt, 1
+            colors: accent
+            opacity: 66% + 22% * ht
+            show: slider_fill > 0 and pv > 0.008
+        }
     }
 
     //  Floating optical-glass shortcut keycap badge with staggered levitation,
@@ -338,65 +413,6 @@ part CenterPanel {
         }
     }
 
-    //  Micro optical-glass keycap legend & shockwave halo for Media transport orbs.
-    component CtMedKeyPill(cx: number, cy: number, orb_y: number, orb_r: number, w: number, key_ch: text, idx: number, accent: color, hot: number = 0, active: number = 0) {
-        prop km_hit = 0 ~sp_pop
-        on ct_med_flash(k) while k == idx {
-            km_hit: 1 ~0ms
-            km_hit: 0 ~340ms after 30ms
-        }
-
-        let km.ho = clamp(hot, 0, 1)
-        let km.ac = clamp(active, 0, 1)
-        let km.hi = clamp(max(km.ho, max(km.ac * 0.45, km_hit)), 0, 1)
-
-        ellipse {
-            at: cx, orb_y
-            radius: orb_r + 3 + 12 * (1 - km_hit)
-            stroke: 1.8
-            color: accent
-            opacity: 82% * km_hit
-            show: km_hit > 0.02
-        }
-
-        group {
-            pivot: cx, cy
-            move: 0, -1.5 * km_hit - 1.2 * km.ho
-            scale: 1 + 0.06 * km.ho + 0.14 * km_hit
-
-            body {
-                color: #ffffff
-                glass: if(glass_on, 100%, 0%)
-                opacity: if(glass_on, 36% + 14% * km.hi, 10% + 10% * km.hi)
-                lens: glass_on and glass_bend
-                frost: 0.08
-                tint: 0.05 + 0.05 * km.hi
-                smoke: 0.18 - 0.06 * km.hi
-                milk: 0.05 + 0.05 * km.hi
-                refraction: 1.32 + 0.22 * km.hi
-                dispersion: 1.65 + 0.35 * km.hi
-                dome: 0.18 + 0.06 * km.hi
-                mirror: 1.35 + 0.25 * km.hi
-                highlight: 1.45 + 0.35 * km.hi
-                rim: 54% + 26% * km.hi
-                border: if(glass_on, 0.85 + 0.3 * km.hi, 0.8 + 0.25 * km.hi), if(glass_on, mix(#ffffff38, accent, 0.25 + 0.55 * km.hi), mix(#ffffff2c, accent, 0.25 + 0.45 * km.hi))
-                shine: if(glass_shine, pointer.x, cx - 8), if(glass_shine, pointer.y, cy - 10)
-                shadow: 0, 3, 9, 24% + 12% * km.ho
-                box { at: cx, cy; size: w, 19; corner: 6.5 }
-            }
-
-            box { at: cx, cy + 7.5; size: w * 0.42 + 4 * km.hi, 1.5; corner: 0.75; color: accent; opacity: 56% + 42% * km.hi }
-            text key_ch {
-                at: cx, cy - 0.8
-                anchor: center
-                size: 9.5
-                weight: 700
-                color: mix(faint, mix(ink, accent, 0.55), 0.35 + 0.65 * km.hi)
-                family: "Space Grotesk"
-            }
-        }
-    }
-
     component CtTrayRow(r: record, open: number, sel: number, activate: event, menu: event) {
         group {
             size: 268, 50
@@ -453,11 +469,9 @@ part CenterPanel {
             size: 1004, 26
             box { from: 0, 0; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
             text r.name { at: 12, 11; anchor: left center; size: 12; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
-            box { from: 286, 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
-            box { from: 286, 8.5; size: 244 * clamp(r.cpu, 0, 1), 5; corner: 2.5; color: mix(ct.primary, alert, clamp((r.cpu - 0.75) / 0.25, 0, 1)); opacity: 84% }
+            CtProgress(286, 11, 244, 10, clamp(r.cpu, 0, 1), mix(ct.primary, alert, clamp((r.cpu - 0.75) / 0.25, 0, 1)))
             text r.cpu_txt { at: 594, 11; anchor: right center; size: 10.5; weight: 700; color: ink; family: "Space Grotesk" }
-            box { from: 618, 8.5; size: 212, 5; corner: 2.5; color: ink; opacity: 8% }
-            box { from: 618, 8.5; size: 212 * clamp(r.mem, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 64% }
+            CtProgress(618, 11, 212, 10, clamp(r.mem, 0, 1), ct.secondary)
             text r.mem_txt { at: 898, 11; anchor: right center; size: 10.5; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             text r.mem_mb { at: 996, 11; anchor: right center; size: 10.5; color: faint; family: "Space Grotesk" }
         }
@@ -468,11 +482,9 @@ part CenterPanel {
             size: 1004, 26
             box { from: 0, 0; size: 1004, 22; corner: 6; color: ink; opacity: 3.5% }
             text r.name { at: 12, 11; anchor: left center; size: 12; weight: 600; color: ink; width: 262; lines: 1; family: "Space Grotesk" }
-            box { from: 286, 8.5; size: 244, 5; corner: 2.5; color: ink; opacity: 8% }
-            box { from: 286, 8.5; size: 244 * clamp(r.rx, 0, 1), 5; corner: 2.5; color: ct.primary; opacity: 84%; show: r.rx_active }
+            CtProgress(286, 11, 244, 10, if(r.rx_active, clamp(r.rx, 0, 1), 0), ct.primary)
             text r.rx_txt { at: 644, 11; anchor: right center; size: 10.5; weight: 700; color: if(r.rx_active, ct.primary, faint); family: "Space Grotesk" }
-            box { from: 666, 8.5; size: 222, 5; corner: 2.5; color: ink; opacity: 8% }
-            box { from: 666, 8.5; size: 222 * clamp(r.tx, 0, 1), 5; corner: 2.5; color: ct.secondary; opacity: 74%; show: r.tx_active }
+            CtProgress(666, 11, 222, 10, if(r.tx_active, clamp(r.tx, 0, 1), 0), ct.secondary)
             text r.tx_txt { at: 996, 11; anchor: right center; size: 10.5; weight: 700; color: if(r.tx_active, ct.secondary, faint); family: "Space Grotesk" }
         }
     }
@@ -532,10 +544,6 @@ part CenterPanel {
         zone box ct_close { from: 1058, 26; size: 36, 36; corner: 18; cursor: pointer; label: "Close centre panel" }
         on press ct_close { emit ui_sound; emit center_close }
 
-        //  Cluster separators: status · sound · time/actions
-        line { from: 528, 34; to: 528, 58; width: 1; color: ink; opacity: 14% }
-        line { from: 680, 34; to: 680, 58; width: 1; color: ink; opacity: 14% }
-
         //  Dual-edge stretching pure crystal-glass tab prism
         let tb_l = ct.tab_x + min(ct_tab_ld, ct_tab_tl) * ct.tab_w + 2
         let tb_r = ct.tab_x + (max(ct_tab_ld, ct_tab_tl) + 1) * ct.tab_w - 2
@@ -579,8 +587,8 @@ part CenterPanel {
                     at: qx, 114; size: 248, 128; corner: 14
                     show: screen_on and not session_locked
                     values: lv, q * 0.85, 0, if(motion.reduced, 0, 1)
-                    colors: if(q == 1 or q == 3, ct.secondary, ct.primary), mix(fluid, ct.primary, 0.35)
-                    opacity: 60%
+                    colors: mix(fluid, #ffffff, 0.10), mix(fluid, #ffffff, 0.35)
+                    opacity: 88%
                 }
             }
             GlassLensShell(36, 114, 1034, 128, 18)
@@ -1001,14 +1009,60 @@ part CenterPanel {
                     let ct.core_rh = if(ct.core_3row, 28, 36)
                     let ct.core_bh = if(ct.core_3row, 22, 28)
                     let ct.core_y0 = if(ct.core_3row, 322, 332)
+                    //  Per-core glass tiles: one shared glass material across all 24 slots.
+                    body {
+                        show: glass_on
+                        color: #ffffff
+                        glass: 100%
+                        opacity: 28%
+                        lens: false
+                        frost: 0.05
+                        tint: 0.04
+                        smoke: 0.20
+                        milk: 0.025
+                        refraction: 1.20
+                        dispersion: 1.6
+                        dome: 0.24
+                        mirror: 1.3
+                        highlight: 1.38
+                        ripple: glass_ripple * 0.5
+                        rim: 42%
+                        border: 0.75, #ffffff26
+                        shine: if(glass_shine, pointer.x, screen.width * 0.32), if(glass_shine, pointer.y, 120)
+                        shadow: 0, 2, 6, 18%
+                        box { from: 170 + if(0 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 214 + if(1 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 258 + if(2 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 302 + if(3 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 346 + if(4 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 390 + if(5 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 434 + if(6 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 478 + if(7 < sys_cores.count, 0, 30000), ct.core_y0 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 170 + if(8 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 214 + if(9 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 258 + if(10 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 302 + if(11 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 346 + if(12 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 390 + if(13 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 434 + if(14 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 478 + if(15 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 170 + if(16 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 214 + if(17 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 258 + if(18 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 302 + if(19 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 346 + if(20 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 390 + if(21 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 434 + if(22 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                        box { from: 478 + if(23 < sys_cores.count, 0, 30000), ct.core_y0 + ct.core_rh * 2 - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5 }
+                    }
                     repeat c in 0..24 {
                         let cc = mod(c, 8)
                         let cr = floor(c / 8)
                         let cxx = 188 + cc * 44
                         let cyy = ct.core_y0 + cr * ct.core_rh
                         let ch = max(2, ct.core_bh * clamp(sys_cores.$c.pct, 0, 1))
-                        box { from: cxx - 18, cyy - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5; color: ink; opacity: 6%; show: c < sys_cores.count }
-                        box { from: cxx - 18, cyy + ct.core_bh / 2 - ch; size: 36, ch; corner: 5; color: mix(ct.secondary, alert, clamp((sys_cores.$c.pct - 0.75) / 0.25, 0, 1)); opacity: 74%; show: c < sys_cores.count }
+                        box { from: cxx - 18, cyy - ct.core_bh / 2; size: 36, ct.core_bh; corner: 5; color: ink; opacity: 6%; show: c < sys_cores.count and not glass_on }
+                        box { from: cxx - 18, cyy + ct.core_bh / 2 - ch; size: 36, ch; corner: 5; color: mix(ct.secondary, alert, clamp((sys_cores.$c.pct - 0.75) / 0.25, 0, 1)); opacity: if(glass_on, 64%, 74%); show: c < sys_cores.count }
                         text number(sys_cores.$c.pct * 100, 0, "") { at: cxx, cyy; anchor: center; size: 8; weight: 600; color: ink; opacity: 90%; show: c < sys_cores.count; family: "Space Grotesk" }
                     }
 
@@ -1112,8 +1166,10 @@ part CenterPanel {
                     repeat t in 0..8 {
                         let ty = 716 + t * 24
                         text sys_temps.$t.label { at: 54, ty; anchor: left center; size: 11; weight: 600; color: ink; width: 138; lines: 1; show: t < sys_temps.count; family: "Space Grotesk" }
-                        box { from: 204, ty - 2.5; size: 260, 5; corner: 2.5; color: ink; opacity: 8%; show: t < sys_temps.count }
-                        box { from: 204, ty - 2.5; size: max(5, 260 * sys_temps.$t.f), 5; corner: 2.5; color: mix(mix(ct.secondary, ct.primary, clamp(sys_temps.$t.f, 0, 1)), alert, clamp(sys_temps.$t.heat, 0, 1)); show: t < sys_temps.count }
+                        group {
+                            show: t < sys_temps.count
+                            CtProgress(204, ty, 260, 10, clamp(sys_temps.$t.f, 0, 1), mix(mix(ct.secondary, ct.primary, clamp(sys_temps.$t.f, 0, 1)), alert, clamp(sys_temps.$t.heat, 0, 1)))
+                        }
                         text sys_temps.$t.txt { at: 526, ty; anchor: right center; size: 10; weight: 700; color: ink; show: t < sys_temps.count; family: "Space Grotesk" }
                     }
                     text "No temperature sensors." { at: 54, 730; anchor: left center; size: 11; color: faint; show: sys_temps.count < 1; family: "Space Grotesk" }
@@ -1127,7 +1183,7 @@ part CenterPanel {
                     group {
                         show: sys_gpu_on
                         CtGlowArc(628, 244, 39, 360 * max(0.004, sys_gpu) * 1deg, 180 * sys_gpu * 1deg, 6.5, mix(ct.primary, alert, clamp((sys_gpu - 0.8) / 0.2, 0, 1)))
-                        CtGlowArc(628, 244, 27, 360 * max(0.004, sys_vram) * 1deg, 180 * sys_vram * 1deg, 4.5, ct.secondary)
+                        CtGlowArc(628, 244, 27, 360 * max(0.004, sys_vram) * 1deg, 180 * sys_vram * 1deg, 4.5, ct.secondary, 0)
                         text sys_gpu_txt { at: 628, 240; anchor: center; size: 20; weight: 700; color: ink; family: "Space Grotesk" }
                     }
                     text "No GPU sensors found" { at: 628, 244; anchor: center; size: 11.5; color: faint; show: not sys_gpu_on; family: "Space Grotesk" }
@@ -1254,8 +1310,7 @@ part CenterPanel {
                             show: m < sys_mounts.count
                             let m_col = if(mod(m, 2) == 0, ct.primary, ct.secondary)
                             text sys_mounts.$m.name { at: 574, my; anchor: left center; size: 12; weight: 600; color: ink; width: 108; lines: 1; family: "Space Grotesk" }
-                            box { from: 690, my - 3; size: 210, 6; corner: 3; color: ink; opacity: 8% }
-                            box { from: 690, my - 3; size: max(6, 210 * sys_mounts.$m.pct), 6; corner: 3; color: mix(m_col, alert, clamp((sys_mounts.$m.pct - 0.8) / 0.2, 0, 1)) }
+                            CtProgress(690, my, 210, 10, clamp(sys_mounts.$m.pct, 0, 1), mix(m_col, alert, clamp((sys_mounts.$m.pct - 0.8) / 0.2, 0, 1)))
                             text sys_mounts.$m.info { at: 1058, my; anchor: right center; size: 10; color: faint; width: 148; lines: 1; align: right; family: "Space Grotesk" }
                         }
                     }
@@ -1504,31 +1559,24 @@ part CenterPanel {
                 text "LIVE" { at: 510, 453; anchor: left center; size: 10; weight: 700; color: alert; family: "Space Grotesk" }
             }
 
-            //  Large Crystal-Glass Transport Orbs with ripple + key legends
-            GlassOrb(508, 548, 22, ct_media_prev.hover)
-            path { at: 508, 548; color: ink; move 5, -6; line -6, 0; line 5, 6; close }
-            line { from: 501, 542; to: 501, 554; width: 2; color: ink }
-            CtMedKeyPill(508, 594, 548, 22, 28, "←", 0, ct.secondary, ct_media_prev.hover)
+            //  Transport icon-only controls — color only, no background
+            path { at: 508, 548; color: mix(ink, ct.primary, 0.65 * ct_media_prev.hover); move 5, -6; line -6, 0; line 5, 6; close }
+            line { from: 501, 542; to: 501, 554; width: 2; color: mix(ink, ct.primary, 0.65 * ct_media_prev.hover) }
             zone box ct_media_prev { from: 484, 524; size: 48, 48; corner: 24; cursor: pointer; label: "Previous track" }
             on press ct_media_prev { emit ct_med_run(0) }
-            on ct_med_run(k) while k == 0 { emit ct_med_flash(0); ripple ct_media_prev; emit ui_sound; emit center_media(0) }
+            on ct_med_run(k) while k == 0 { emit ct_med_flash(0); emit ui_sound; emit center_media(0) }
 
-            GlassOrb(572, 548, 28, max(ct_media_play.hover, if(med.playing, 0.45, 0)))
-            ellipse { at: 572, 548; radius: 31; stroke: 1.5; color: ct.primary; opacity: 32% + 48% * ct_media_play.hover }
-            group { show: not med.playing; path { at: 574, 548; color: ct.primary; move -6, -8; line 8, 0; line -6, 8; close } }
-            group { show: med.playing; box { from: 565, 540; size: 4.5, 16; corner: 2; color: ct.primary }; box { from: 575, 540; size: 4.5, 16; corner: 2; color: ct.primary } }
-            CtMedKeyPill(572, 594, 548, 28, 54, "SPACE", 1, ct.primary, ct_media_play.hover, if(med.playing, 1, 0))
+            group { show: not med.playing; path { at: 574, 548; color: mix(ct.primary, ink, 0.45 * ct_media_play.hover); move -6, -8; line 8, 0; line -6, 8; close } }
+            group { show: med.playing; box { from: 565, 540; size: 4.5, 16; corner: 2; color: mix(ct.primary, ink, 0.45 * ct_media_play.hover) }; box { from: 575, 540; size: 4.5, 16; corner: 2; color: mix(ct.primary, ink, 0.45 * ct_media_play.hover) } }
             zone box ct_media_play { from: 542, 518; size: 60, 60; corner: 30; cursor: pointer; label: "Play or pause" }
             on press ct_media_play { emit ct_med_run(1) }
-            on ct_med_run(k) while k == 1 { emit ct_med_flash(1); ripple ct_media_play; emit ui_sound; emit center_media(1) }
+            on ct_med_run(k) while k == 1 { emit ct_med_flash(1); emit ui_sound; emit center_media(1) }
 
-            GlassOrb(636, 548, 22, ct_media_next.hover)
-            path { at: 636, 548; color: ink; move -5, -6; line 6, 0; line -5, 6; close }
-            line { from: 643, 542; to: 643, 554; width: 2; color: ink }
-            CtMedKeyPill(636, 594, 548, 22, 28, "→", 2, ct.secondary, ct_media_next.hover)
+            path { at: 636, 548; color: mix(ink, ct.primary, 0.65 * ct_media_next.hover); move -5, -6; line 6, 0; line -5, 6; close }
+            line { from: 643, 542; to: 643, 554; width: 2; color: mix(ink, ct.primary, 0.65 * ct_media_next.hover) }
             zone box ct_media_next { from: 612, 524; size: 48, 48; corner: 24; cursor: pointer; label: "Next track" }
             on press ct_media_next { emit ct_med_run(2) }
-            on ct_med_run(k) while k == 2 { emit ct_med_flash(2); ripple ct_media_next; emit ui_sound; emit center_media(2) }
+            on ct_med_run(k) while k == 2 { emit ct_med_flash(2); emit ui_sound; emit center_media(2) }
         }
 
         //  ═══════════════════════════════════════════════════════════════
@@ -1537,8 +1585,8 @@ part CenterPanel {
         group {
             show: center_tab == 4
             let app.can_scroll = audio_apps_count > 4
-            let app.vh = 268
-            let app.ch = max(app.vh, audio_apps_count * 64)
+            let app.vh = 250
+            let app.ch = max(app.vh, audio_apps_count * 60)
             let app.max_s = max(1, app.ch - app.vh)
             let app.sc = if(app.can_scroll, clamp(ct_app_sc, 0, app.max_s), 0)
             let app.off = if(app.can_scroll, floor(app.sc + 0.5), 0)
@@ -1547,100 +1595,121 @@ part CenterPanel {
             text "SOUND & OUTPUT" { at: 36, 120; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
             text pick(aud.muted, "Drag or scroll dial to adjust output volume.", "The default output is muted.") { at: 36, 140; anchor: left center; size: 12.5; color: faint; width: 404; lines: 1; family: "Space Grotesk" }
 
-            //  ── Left Column (cx = 238): Master Volume Dial, Sink Picker, Mute, Mic ──
-            ellipse { at: 238, 294; radius: 126; color: #ffffff; opacity: 5% * ct_aud_dial.hover }
-            ellipse { at: 238, 294; radius: 124; stroke: 1.2; color: #ffffff; opacity: 14% + 26% * ct_aud_dial.hover }
-            ellipse { at: 238, 294; radius: 114; stroke: 10; color: #ffffff; opacity: 11% }
-            arc { at: 238, 294; radius: 114; span: 360 * clamp(aud.volume, 0.004, 1) * 1deg; width: 10; color: if(aud.muted, alert, ct.primary); opacity: 92%; rotate: 180 * clamp(aud.volume, 0.004, 1) * 1deg }
+            //  ── Left Column (x = 36, w = 508): Glass Dial + Output + Microphone ──
+            GlassCard(36, 160, 508, 292, 20)
+            CtGlowArc(290, 306, 108, 360 * clamp(aud.volume, 0.004, 1) * 1deg, 180 * clamp(aud.volume, 0.004, 1) * 1deg, 10, if(aud.muted, alert, ct.primary))
             repeat s in 0..36 {
                 let sa = s * 10
-                line { from: 238 + 99 * cos(sa), 294 + 99 * sin(sa); to: 238 + 107 * cos(sa), 294 + 107 * sin(sa); width: if(mod(s, 3) == 0, 1.5, 0.8); color: if(s / 36 <= aud.volume, ct.secondary, ink); opacity: if(s / 36 <= aud.volume, 72%, 14%) }
+                line { from: 290 + 88 * cos(sa), 306 + 88 * sin(sa); to: 290 + 96 * cos(sa), 306 + 96 * sin(sa); width: if(mod(s, 3) == 0, 1.5, 0.8); color: if(s / 36 <= aud.volume, ct.secondary, ink); opacity: if(s / 36 <= aud.volume, 72%, 14%) }
             }
-            text number(aud.volume * 100, 0, "%") { at: 238, 282; anchor: center; size: 44; weight: 700; color: if(aud.muted, faint, ink); family: "Space Grotesk" }
-            text pick(aud.muted, "VOLUME · DRAG/SCROLL", "MUTED") { at: 238, 320; anchor: center; size: 10; weight: 700; color: if(aud.muted, alert, faint); family: "Space Grotesk" }
-            zone box ct_aud_dial { from: 114, 170; size: 248, 248; corner: 124; cursor: pointer; label: "Adjust volume dial" }
+            text number(aud.volume * 100, 0, "%") { at: 290, 294; anchor: center; size: 44; weight: 700; color: if(aud.muted, faint, ink); family: "Space Grotesk" }
+            text pick(aud.muted, "VOLUME · DRAG/SCROLL", "MUTED") { at: 290, 332; anchor: center; size: 10; weight: 700; color: if(aud.muted, alert, faint); family: "Space Grotesk" }
+            zone box ct_aud_dial { from: 166, 182; size: 248, 248; corner: 124; cursor: pointer; label: "Adjust volume dial" }
             on scroll ct_aud_dial { emit center_audio_set(clamp(aud.volume + wheel * 0.04, 0, 1)) }
-            on press  ct_aud_dial { aud_drag_y = pointer.y; aud_drag_v = aud.volume }
-            on drag   ct_aud_dial { emit center_audio_set(clamp(aud_drag_v + (aud_drag_y - pointer.y) / 180, 0, 1)) }
+            on press  ct_aud_dial { emit center_audio_set(clamp(mod(atan2(pointer.x - ct.px - 290, 306 + notch_clock_h - pointer.y) + 360, 360) / 360, 0, 1)) }
+            on drag   ct_aud_dial { emit center_audio_set(clamp(mod(atan2(pointer.x - ct.px - 290, 306 + notch_clock_h - pointer.y) + 360, 360) / 360, 0, 1)) }
 
-            //  Output Device Picker Crystal Pill (`y = 438..474`)
-            GlassPrism(48, 438, 380, 36, 18, ct_audio_pick.hover, 0)
-            text audio_out_name { at: 66, 456; anchor: left center; size: 12; weight: 600; color: ink; width: 324; lines: 1; family: "Space Grotesk" }
-            text "▾" { at: 410, 456; anchor: center; size: 13; color: ct.secondary; family: "Space Grotesk" }
-            zone box ct_audio_pick { from: 48, 438; size: 380, 36; corner: 18; cursor: pointer; label: "Choose output device" }
+            //  Floating glass key badges at the 50% and 90% marks on the dial.
+            let aud.q_ang = 50 * 3.6 - 90
+            let aud.q_x = 290 + 130 * cos(aud.q_ang)
+            let aud.q_y = 306 + 130 * sin(aud.q_ang)
+            let aud.e_ang = 90 * 3.6 - 90
+            let aud.e_x = 290 + 130 * cos(aud.e_ang)
+            let aud.e_y = 306 + 130 * sin(aud.e_ang)
+            body {
+                color: #ffffff
+                glass: if(glass_on, 100%, 0%)
+                opacity: if(glass_on, 42%, 10%)
+                lens: false
+                frost: 0.06
+                tint: 0.06
+                smoke: 0.18
+                milk: 0.06
+                refraction: 1.35
+                dispersion: 1.75
+                dome: 0.26
+                mirror: 1.5
+                highlight: 1.6
+                rim: 58%
+                border: 0.9, #ffffff40
+                shine: if(glass_shine, pointer.x, screen.width * 0.32), if(glass_shine, pointer.y, 120)
+                shadow: 0, 3, 9, 26%
+                box { at: aud.q_x, aud.q_y; size: 22, 18; corner: 6.5 }
+                box { at: aud.e_x, aud.e_y; size: 22, 18; corner: 6.5 }
+            }
+            text "Q" { at: aud.q_x, aud.q_y - 0.5; anchor: center; size: 10; weight: 700; color: mix(ink, ct.secondary, 0.45); family: "Space Grotesk" }
+            text "E" { at: aud.e_x, aud.e_y - 0.5; anchor: center; size: 10; weight: 700; color: mix(ink, ct.primary, 0.45); family: "Space Grotesk" }
+            zone box ct_aud_q { from: aud.q_x - 14, aud.q_y - 12; size: 28, 24; corner: 10; cursor: pointer; label: "Set volume to 50%" }
+            on press ct_aud_q { ripple ct_aud_q; emit ui_sound; emit center_audio_set(0.5) }
+            zone box ct_aud_e { from: aud.e_x - 14, aud.e_y - 12; size: 28, 24; corner: 10; cursor: pointer; label: "Set volume to 90%" }
+            on press ct_aud_e { ripple ct_aud_e; emit ui_sound; emit center_audio_set(0.9) }
+
+            //  Output Device + Mute: same GlassPrism size in one aligned row.
+            GlassPrism(54, 464, 290, 34, 17, ct_audio_pick.hover, 0)
+            text audio_out_name { at: 72, 481; anchor: left center; size: 12; weight: 600; color: ink; width: 246; lines: 1; family: "Space Grotesk" }
+            text "▾" { at: 326, 481; anchor: center; size: 13; color: ct.secondary; family: "Space Grotesk" }
+            zone box ct_audio_pick { from: 54, 464; size: 290, 34; corner: 17; cursor: pointer; label: "Choose output device" }
             on press ct_audio_pick { emit ui_sound; audio_pick_open = true }
 
-            //  Mute Output Crystal Pill (`y = 486..524`)
-            GlassPrism(48, 486, 380, 38, 19, ct_aud_mute.hover, if(aud.muted, 1, 0))
-            text pick(aud.muted, "Mute output", "Unmute output") { at: 238, 505; anchor: center; size: 12; weight: 700; color: if(aud.muted, alert, ct.primary); family: "Space Grotesk" }
-            zone box ct_aud_mute { from: 48, 486; size: 380, 38; corner: 19; cursor: pointer; label: "Toggle output mute" }
+            GlassPrism(356, 464, 170, 34, 17, ct_aud_mute.hover, if(aud.muted, 1, 0))
+            text pick(aud.muted, "Mute output", "Unmute output") { at: 441, 481; anchor: center; size: 11.5; weight: 700; color: if(aud.muted, alert, ct.primary); family: "Space Grotesk" }
+            zone box ct_aud_mute { from: 356, 464; size: 170, 34; corner: 17; cursor: pointer; label: "Toggle output mute" }
             on press ct_aud_mute { ripple ct_aud_mute; emit ui_sound; emit center_audio_mute }
 
-            //  Compact Microphone Crystal Glass Card (`y = 540..662`)
-            GlassCard(36, 540, 404, 122, 18)
-            text "MICROPHONE" { at: 54, 562; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-            text number(aud.input * 100, 0, "%") { at: 422, 562; anchor: right center; size: 17; weight: 700; color: if(aud.input_muted, alert, ct.secondary); family: "Space Grotesk" }
-            CtSlider(54, 594, 368, clamp(aud.input, 0, 1), ct_aud_in_track.hover, if(aud.input_muted, alert, ct.secondary))
-            zone box ct_aud_in_track { from: 48, 582; size: 380, 24; cursor: pointer; label: "Microphone level" }
-            on press ct_aud_in_track { emit center_input_set(clamp((pointer.x - ct.px - 54) / 368, 0, 1)) }
-            on drag  ct_aud_in_track { emit center_input_set(clamp((pointer.x - ct.px - 54) / 368, 0, 1)) }
+            //  Microphone GlassCard (36, 510, 508, 120, 18)
+            GlassCard(36, 510, 508, 120, 18)
+            text "MICROPHONE" { at: 54, 528; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            text number(aud.input * 100, 0, "%") { at: 526, 528; anchor: right center; size: 17; weight: 700; color: if(aud.input_muted, alert, ct.secondary); family: "Space Grotesk" }
+            CtSlider(54, 558, 472, clamp(aud.input, 0, 1), ct_aud_in_track.hover, if(aud.input_muted, alert, ct.secondary))
+            zone box ct_aud_in_track { from: 48, 546; size: 484, 24; cursor: pointer; label: "Microphone level" }
+            on press ct_aud_in_track { emit center_input_set(clamp((pointer.x - ct.px - 54) / 472, 0, 1)) }
+            on drag  ct_aud_in_track { emit center_input_set(clamp((pointer.x - ct.px - 54) / 472, 0, 1)) }
 
-            GlassPrism(54, 620, 120, 28, 14, ct_aud_in_mute.hover, if(aud.input_muted, 1, 0))
-            text pick(aud.input_muted, "Mute mic", "Unmute mic") { at: 114, 634; anchor: center; size: 10.5; weight: 700; color: if(aud.input_muted, alert, ct.secondary); family: "Space Grotesk" }
-            zone box ct_aud_in_mute { from: 54, 620; size: 120, 28; corner: 14; cursor: pointer; label: "Toggle mic mute" }
+            GlassPrism(54, 578, 132, 34, 17, ct_aud_in_mute.hover, if(aud.input_muted, 1, 0))
+            text pick(aud.input_muted, "Mute mic", "Unmute mic") { at: 120, 595; anchor: center; size: 11.5; weight: 700; color: if(aud.input_muted, alert, ct.secondary); family: "Space Grotesk" }
+            zone box ct_aud_in_mute { from: 54, 578; size: 132, 34; corner: 17; cursor: pointer; label: "Toggle mic mute" }
             on press ct_aud_in_mute { ripple ct_aud_in_mute; emit ui_sound; emit center_input_mute }
 
-            //  ── Right Column (`464..1084`): Master Output, Per-App Mixer, 24-Band EQ ──
-            GlassCard(464, 114, 620, 74, 18)
-            text "MASTER OUTPUT" { at: 484, 134; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
-            text number(aud.volume * 100, 0, "%") { at: 1064, 134; anchor: right center; size: 18; weight: 700; color: if(aud.muted, alert, ink); family: "Space Grotesk" }
-            CtSlider(484, 162, 580, clamp(aud.volume, 0, 1), ct_aud_track.hover, if(aud.muted, alert, ct.primary))
-            zone box ct_aud_track { from: 478, 150; size: 592, 24; cursor: pointer; label: "Output volume" }
-            on press ct_aud_track { emit center_audio_set(clamp((pointer.x - ct.px - 484) / 580, 0, 1)) }
-            on drag  ct_aud_track { emit center_audio_set(clamp((pointer.x - ct.px - 484) / 580, 0, 1)) }
-
-            //  Application Mixer Crystal Glass Card (`y = 200..524`)
-            GlassCard(464, 200, 620, 324, 18)
-            text "APPLICATION MIXER" { at: 484, 222; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
-            box { from: 992, 212; size: 72, 20; corner: 10; color: #ffffff; opacity: if(audio_apps_count > 0, 10%, 5%) }
-            box { from: 992, 212; size: 72, 20; corner: 10; stroke: 0.8; color: #ffffff; opacity: if(audio_apps_count > 0, 26%, 12%) }
-            text number(audio_apps_count, 0, " active") { at: 1028, 222; anchor: center; size: 10; weight: 700; color: if(audio_apps_count > 0, ct.primary, faint); family: "Space Grotesk" }
+            //  ── Right Column (x = 556, w = 520): Per-App Mixer + 24-Band Spectrum ──
+            GlassCard(556, 160, 520, 310, 20)
+            text "APPLICATION MIXER" { at: 574, 183; anchor: left center; size: 10; weight: 700; color: ct.secondary; family: "Space Grotesk" }
+            GlassPrism(988, 172, 70, 22, 11, 0, if(audio_apps_count > 0, 1, 0))
+            text number(audio_apps_count, 0, " active") { at: 1023, 183; anchor: center; size: 10; weight: 700; color: if(audio_apps_count > 0, ct.primary, faint); family: "Space Grotesk" }
 
             group {
-                clip box { from: 478, 244; size: 592, 268 }
-                zone box ct_app_wheel { from: 478, 244; size: 592, 268 }
+                clip box { from: 570, 200; size: 480, 250 }
+                zone box ct_app_wheel { from: 570, 200; size: 480, 250 }
                 on scroll ct_app_wheel { ct_app_sc_to = clamp(ct_app_sc_to - wheel * 48, 0, if(app.can_scroll, app.max_s, 0)) }
 
                 group {
                     move: 0, -app.off
                     repeat a in 0..8 {
-                        let ry = 248 + a * 64
+                        let ry = 204 + a * 60
                         let vis_y = ry - app.off
-                        let row_in_view = a < audio_apps_count and vis_y + 56 > 244 and vis_y < 512
-                        let app_col = if(mod(a, 2) == 0, ct.secondary, ct.primary)
-                        let row_col = if(audio_apps.$a.muted, alert, app_col)
+                        let row_in_view = a < audio_apps_count and vis_y + 54 > 200 and vis_y < 450
+                        let row_col = if(audio_apps.$a.muted, alert, ct.secondary)
                         group {
                             show: a < audio_apps_count
-                            box { from: 484, ry; size: 580, 56; corner: 12; color: if(glass_on, #09121a, #ffffff); opacity: if(glass_on, 24% + 8% * ct_app_sl.$a.hover, 4% + 6% * ct_app_sl.$a.hover) }
-                            box { from: 484, ry; size: 580, 56; corner: 12; stroke: 0.85; color: #ffffff; opacity: if(audio_apps.$a.active, 20%, 10%) + 14% * ct_app_sl.$a.hover }
-                            ellipse { at: 500, ry + 28; radius: 3.5; color: if(audio_apps.$a.muted, alert, if(audio_apps.$a.active, app_col, faint)); opacity: if(audio_apps.$a.active or audio_apps.$a.muted, 92%, 45%) }
-                            text audio_apps.$a.name  { at: 514, ry + 19; anchor: left center; size: 12; weight: 700; color: if(audio_apps.$a.muted, faint, ink); width: 154; lines: 1; family: "Space Grotesk" }
-                            text audio_apps.$a.media { at: 514, ry + 37; anchor: left center; size: 10; color: faint; width: 154; lines: 1; family: "Space Grotesk" }
+                            box { from: 570, ry; size: 474, 54; corner: 12; color: if(glass_on, #09121a, #ffffff); opacity: if(glass_on, 24% + 8% * ct_app_sl.$a.hover, 4% + 6% * ct_app_sl.$a.hover) }
+                            box { from: 570, ry; size: 474, 54; corner: 12; stroke: 0.85; color: #ffffff; opacity: if(audio_apps.$a.active, 20%, 10%) + 14% * ct_app_sl.$a.hover }
+                            ellipse { at: 584, ry + 27; radius: 3.5; color: if(audio_apps.$a.muted, alert, if(audio_apps.$a.active, ct.secondary, faint)); opacity: if(audio_apps.$a.active or audio_apps.$a.muted, 92%, 45%) }
+                            text audio_apps.$a.name  { at: 596, ry + 18; anchor: left center; size: 11.5; weight: 700; color: if(audio_apps.$a.muted, faint, ink); width: 128; lines: 1; family: "Space Grotesk" }
+                            text audio_apps.$a.media { at: 596, ry + 36; anchor: left center; size: 9.5; color: faint; width: 128; lines: 1; family: "Space Grotesk" }
 
-                            box { from: 676, ry + 15; size: 52, 26; corner: 13; color: #ffffff; opacity: if(audio_apps.$a.muted, 16%, 7%) + 10% * ct_app_mute.$a.hover }
-                            box { from: 676, ry + 15; size: 52, 26; corner: 13; stroke: 0.9; color: #ffffff; opacity: 22% + 18% * ct_app_mute.$a.hover }
-                            text if(audio_apps.$a.muted, "Muted", "Mute") { at: 702, ry + 28; anchor: center; size: 10; weight: 700; color: if(audio_apps.$a.muted, alert, app_col); family: "Space Grotesk" }
-                            zone box ct_app_mute.$a { from: 676, ry + 15; size: 52, 26; corner: 13; cursor: pointer; active: row_in_view; label: audio_apps.$a.name }
+                            box { from: 730, ry + 15; size: 46, 24; corner: 12; color: #ffffff; opacity: if(audio_apps.$a.muted, 16%, 7%) + 10% * ct_app_mute.$a.hover }
+                            box { from: 730, ry + 15; size: 46, 24; corner: 12; stroke: 0.9; color: #ffffff; opacity: 22% + 18% * ct_app_mute.$a.hover }
+                            text if(audio_apps.$a.muted, "Muted", "Mute") { at: 753, ry + 27; anchor: center; size: 9.5; weight: 700; color: row_col; family: "Space Grotesk" }
+                            zone box ct_app_mute.$a { from: 726, ry + 11; size: 54, 32; corner: 16; cursor: pointer; active: row_in_view; label: audio_apps.$a.name }
                             on press  ct_app_mute.$a { ripple ct_app_mute.$a; emit ui_sound; emit center_app_mute(a) }
                             on scroll ct_app_mute.$a { ct_app_sc_to = clamp(ct_app_sc_to - wheel * 48, 0, if(app.can_scroll, app.max_s, 0)) }
 
-                            CtSlider(744, ry + 28, 250, clamp(audio_apps.$a.vol, 0, 1), ct_app_sl.$a.hover, row_col)
-                            zone box ct_app_sl.$a { from: 738, ry + 12; size: 262, 32; cursor: pointer; active: row_in_view; label: audio_apps.$a.name }
-                            on press  ct_app_sl.$a { emit center_app_vol(a * 1000 + round(clamp((pointer.x - ct.px - 744) / 250, 0, 1) * 100)) }
-                            on drag   ct_app_sl.$a { emit center_app_vol(a * 1000 + round(clamp((pointer.x - ct.px - 744) / 250, 0, 1) * 100)) }
+                            CtSlider(786, ry + 27, 200, clamp(audio_apps.$a.vol, 0, 1), ct_app_sl.$a.hover, row_col)
+                            zone box ct_app_sl.$a { from: 780, ry + 11; size: 212, 32; cursor: pointer; active: row_in_view; label: audio_apps.$a.name }
+                            on press  ct_app_sl.$a { emit center_app_vol(a * 1000 + round(clamp((pointer.x - ct.px - 786) / 200, 0, 1) * 100)) }
+                            on drag   ct_app_sl.$a { emit center_app_vol(a * 1000 + round(clamp((pointer.x - ct.px - 786) / 200, 0, 1) * 100)) }
                             on scroll ct_app_sl.$a { ct_app_sc_to = clamp(ct_app_sc_to - wheel * 48, 0, if(app.can_scroll, app.max_s, 0)) }
 
-                            text number(clamp(audio_apps.$a.vol, 0, 1.5) * 100, 0, "%") { at: 1054, ry + 28; anchor: right center; size: 12.5; weight: 700; color: if(audio_apps.$a.muted, alert, ink); family: "Space Grotesk" }
+                            text number(clamp(audio_apps.$a.vol, 0, 1.5) * 100, 0, "%") { at: 1040, ry + 27; anchor: right center; size: 11.5; weight: 700; color: if(audio_apps.$a.muted, alert, ink); family: "Space Grotesk" }
                         }
                     }
                 }
@@ -1649,24 +1718,24 @@ part CenterPanel {
             //  Per-App Mixer Scrollbar when > 4 streams are present
             group {
                 show: app.can_scroll
-                box { from: 1074, 244; size: 4, 268; corner: 2; color: ink; opacity: 8% }
-                box { from: 1074, 244 + (268 - app.th) * clamp(app.sc / app.max_s, 0, 1); size: 4, app.th; corner: 2; color: if(ct_app_bar.hover > 0.4, ct.primary, ct.secondary); opacity: 48% + 42% * ct_app_bar.hover }
-                zone box ct_app_bar { from: 1068, 244; size: 14, 268; cursor: pointer; active: app.can_scroll; label: "Scroll application mixer" }
-                on press ct_app_bar { ct_app_sc_to = clamp((((pointer.y - notch_clock_h) - 244) - app.th / 2) / max(1, 268 - app.th) * app.max_s, 0, app.max_s) }
-                on drag  ct_app_bar { ct_app_sc_to = clamp((((pointer.y - notch_clock_h) - 244) - app.th / 2) / max(1, 268 - app.th) * app.max_s, 0, app.max_s) }
+                box { from: 1052, 200; size: 4, 250; corner: 2; color: ink; opacity: 8% }
+                box { from: 1052, 200 + (250 - app.th) * clamp(app.sc / app.max_s, 0, 1); size: 4, app.th; corner: 2; color: if(ct_app_bar.hover > 0.4, ct.primary, ct.secondary); opacity: 48% + 42% * ct_app_bar.hover }
+                zone box ct_app_bar { from: 1046, 200; size: 14, 250; cursor: pointer; active: app.can_scroll; label: "Scroll application mixer" }
+                on press ct_app_bar { ct_app_sc_to = clamp((((pointer.y - notch_clock_h) - 200) - app.th / 2) / max(1, 250 - app.th) * app.max_s, 0, app.max_s) }
+                on drag  ct_app_bar { ct_app_sc_to = clamp((((pointer.y - notch_clock_h) - 200) - app.th / 2) / max(1, 250 - app.th) * app.max_s, 0, app.max_s) }
             }
 
-            text "No applications playing audio" { at: 774, 364; anchor: center; size: 13.5; weight: 700; color: faint; show: audio_apps_count < 1; family: "Space Grotesk" }
-            text "Start playback in a browser or media player to control app levels." { at: 774, 386; anchor: center; size: 10.5; color: faint; opacity: 78%; show: audio_apps_count < 1; family: "Space Grotesk" }
+            text "No applications playing audio" { at: 807, 310; anchor: center; size: 13.5; weight: 700; color: faint; show: audio_apps_count < 1; family: "Space Grotesk" }
+            text "Start playback in a browser or media player to control app levels." { at: 807, 332; anchor: center; size: 10.5; color: faint; opacity: 78%; show: audio_apps_count < 1; family: "Space Grotesk" }
 
-            //  24-Band Frequency Spectrum Crystal Glass Card + Recessed Well (`y = 536..662`)
-            GlassCard(464, 536, 620, 126, 18)
-            text "FREQUENCY SPECTRUM" { at: 484, 554; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
-            GlassWell(484, 568, 580, 82, 12)
+            //  24-Band Frequency Spectrum GlassCard + Recessed Well
+            GlassCard(556, 482, 520, 148, 20)
+            text "FREQUENCY SPECTRUM" { at: 574, 502; anchor: left center; size: 10; weight: 700; color: ct.primary; family: "Space Grotesk" }
+            GlassWell(574, 518, 484, 96, 12)
             repeat b in 0..24 {
                 let sv = clamp(pick(b, spec.s.0, spec.s.1, spec.s.2, spec.s.3, spec.s.4, spec.s.5, spec.s.6, spec.s.7, spec.s.8, spec.s.9, spec.s.10, spec.s.11, spec.s.12, spec.s.13, spec.s.14, spec.s.15, spec.s.16, spec.s.17, spec.s.18, spec.s.19, spec.s.20, spec.s.21, spec.s.22, spec.s.23), 0, 1)
-                let bh = 4 + 62 * if(music_on, sv, 0.05)
-                box { from: 496 + b * 23.6, 644 - bh; size: 16, bh; corner: 5; color: mix(ct.primary, ct.secondary, b / 23); opacity: if(music_on, 88%, 22%) }
+                let bh = 4 + 66 * if(music_on, sv, 0.05)
+                box { from: 584 + b * 19.5, 604 - bh; size: 13, bh; corner: 4; color: mix(ct.primary, ct.secondary, b / 23); opacity: if(music_on, 88%, 22%) }
             }
         }
 
@@ -1958,6 +2027,12 @@ part CenterPanel {
     on key KP_Space while ct.med_ready { emit ct_med_run(1) }
     on key Right    while ct.med_ready { emit ct_med_run(2) }
     on key KP_Right while ct.med_ready { emit ct_med_run(2) }
+
+    let ct.aud_ready = center_open and center_tab == 4 and center_power_confirm < 0 and not audio_pick_open
+    on key q while ct.aud_ready { emit ui_sound; emit center_audio_set(0.5) }
+    on key Q while ct.aud_ready { emit ui_sound; emit center_audio_set(0.5) }
+    on key e while ct.aud_ready { emit ui_sound; emit center_audio_set(0.9) }
+    on key E while ct.aud_ready { emit ui_sound; emit center_audio_set(0.9) }
 
     let ct.act_ready = center_open and center_tab == 6 and center_power_confirm < 0 and not audio_pick_open
     on key f while ct.act_ready { emit ct_act_run(0) }
